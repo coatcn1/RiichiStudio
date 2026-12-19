@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "雀研室 · 本地牌桌",
+  "version": "0.3.3",
+  "description": "同步牌局至本机雀研室。牌谱和观战只读，观战仅同步房间状态和人数。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq1T/baPpO18LJbL5g5sPjNVULZnSLtRqcGd3Uspa9mhXOZvwJzSphtYWSLK5qVNasVjyMO+LXjJhNVmk9yoSS9FsK/H8CA2Z9Np4hkbpdmZ/aAJ8ouJvKa9LPLVFyz1JZ7upPzfOOAPwb0NLRBQ1F76Eq3AuG25Pg5ob0eJj38eDm1k3iVJ0/KtCrbwI4lFcxw89EkY7ljdjU3Uzuw60FRFG80tWpcg7GdaiOF9CnRyw4rnlMaJyXkL7xXvi68k0a0ybktw7+WQ340EYfTta/p9YB4PkbwhpRMh8pmSzZ2BZkOHsQ9Rh7aUgTxqWaiiBVtB52ZsNx+2A1icQC/kyswIDAQAB",
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://game.maj-soul.com/*"
+      ],
+      "js": [
+        "table.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://game.maj-soul.com/*"
+      ],
+      "js": [
+        "page_input.js",
+        "relay.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

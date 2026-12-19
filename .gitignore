@@ -1,0 +1,14 @@
+.venv/
+/RiichiStudio.exe
+__pycache__/
+*.pyc
+*.pyd
+*.onnx
+*.part
+dev/
+build/
+dist/
+*.spec
+*.riichi
+*.log
+.pytest_cache/
