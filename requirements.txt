@@ -9,3 +9,4 @@ pyinstaller-hooks-contrib==2026.11
 pyside6-essentials==6.12.1
 pytest==9.2.0
 riichienv==0.4.12
+zstandard==0.26.0

@@ -1,0 +1,6 @@
+# 评测按文件原始字节校验摘要，检出时不能转换换行符。
+/konten_fit.json -text whitespace=cr-at-eol
+/konten_cases.json -text whitespace=cr-at-eol
+/konten_holdout.json -text
+/dev/konten-games.csv -text whitespace=cr-at-eol
+/dev/konten-home.json -text

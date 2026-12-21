@@ -5,7 +5,12 @@ __pycache__/
 *.pyd
 *.onnx
 *.part
-dev/
+/dev/*
+# 只随离线功能分发公开牌谱题库、牌力报告和索引。原始牌谱、逐手记录与其他本机产物继续忽略。
+!/dev/konten-lab.html
+!/dev/konten-home.html
+!/dev/konten-home.json
+!/dev/konten-games.csv
 build/
 dist/
 *.spec

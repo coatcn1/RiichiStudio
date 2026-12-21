@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>自家四麻牌力验证 · 雀研室</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0e161c;--sheet:#16232c;--border:#2c404a;--text:#edf6f4;--dim:#adc3cd;--mint:#73e1bc;--gold:#ffcc7a;--ink:#0d2821}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.68 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main,header,footer{max-width:1130px;margin:auto;padding:0 26px}
+header{display:flex;align-items:center;justify-content:space-between;padding-block:24px;gap:14px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.12em}.brand b{background:var(--mint);color:var(--ink);padding:4px 8px;border-radius:6px;margin-right:10px}
+nav{display:flex;gap:22px;flex-wrap:wrap;font-size:14px}a{color:var(--mint);text-underline-offset:4px}nav a{text-decoration:none;color:var(--dim)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4.1vw,43px);letter-spacing:.02em;line-height:1.4;margin:7px 0 12px}
+h2{font-size:23px;line-height:1.5}h3{font-size:17px;margin-bottom:5px}small,.muted,footer{color:var(--dim);font-size:13px}
+p{color:#c3d7df}p+p{margin-top:10px}b,strong{color:var(--text)}
+section,.surface{border:1px solid var(--border);background:var(--sheet);padding:23px 26px;border-radius:15px;margin-bottom:18px;scroll-margin:16px}
+#top{background:linear-gradient(124deg,#173d3a,#142b30);border-color:#25574f;padding-block:29px}
+.kicker{font-weight:650;color:var(--mint);letter-spacing:.08em;font-size:13px}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:26px}
+.tiles{display:flex;margin:15px 15px 15px 0;align-items:center}
+.tiles span,.hand span{display:inline-flex;align-items:center;justify-content:center;background:#f6f1df;color:#14262f;border-radius:5px;font-weight:750;box-shadow:0 3px #a5c3b6,0 6px #398076}
+.tiles span{width:60px;height:82px;font:700 43px "SimSun",serif;transform:rotate(-9deg)}
+.tiles span:nth-child(2){color:#a73336;transform:translateY(-6px);z-index:1}
+.tiles span:nth-child(3){color:#116c50;transform:rotate(9deg)}
+.topline{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:24px;padding-top:16px;border-top:1px solid #ffffff24}
+.metric b{display:block;font-weight:620;font-size:28px;line-height:1.44}.metric small{font-size:14px}
+button,select{font:inherit;font-size:14px;color:var(--dim);background:#101b22;border:1px solid var(--border);border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover,select:hover{color:white;border-color:var(--mint)}
+button[aria-pressed=true]{color:var(--ink);background:var(--mint);font-weight:650;border-color:var(--mint)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tabular{overflow:auto;margin:13px 0}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}
+th,td{font-weight:400;padding:11px 10px;border-bottom:1px solid var(--border)}
+th{color:var(--dim);font-size:13px}td:first-child,th:first-child{text-align:left;padding-left:3px}
+tr.feature td{font-weight:600;color:var(--mint);background:#5adba908}tr:last-child td{border-bottom:0}
+.key{color:var(--mint)}.warn{color:var(--gold)}
+.box{border-radius:10px;background:#101c23;padding:17px 19px;margin-top:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.band{position:relative;width:100%;min-width:180px;height:17px;background:linear-gradient(90deg,transparent 49.7%,#a9c6cf88 49.8%,#a9c6cf88 50.2%,transparent 50.3%)}
+.band span{height:3px;position:absolute;top:7px;background:currentColor;border-radius:7px;opacity:.8}
+.band i{position:absolute;width:11px;height:11px;border:2px solid #15232c;top:3px;transform:translate(-50%);background:currentColor;border-radius:100%}
+hr{border:0;border-top:1px solid var(--border);margin:22px 0}
+.hand{display:flex;flex-wrap:wrap;gap:4px;margin:16px 0 20px}.hand span{font-size:14px;min-width:37px;height:48px;padding:0 5px}
+.hand span.green{color:#00674f}.hand span.red{color:#a03336}
+details{margin-top:17px}summary{color:var(--mint);cursor:pointer}details p,li{font-size:14px;color:var(--dim)}ul{padding-left:20px;margin-bottom:0}li+li{margin-top:8px}
+#games{max-height:375px;scrollbar-color:#456272 #101c23}#games thead{position:sticky;top:0;background:#192933}
+footer{padding-block:6px 34px}code{font-size:13px;word-break:break-all}
+@media(max-width:750px){body{font-size:14px}main,header,footer{padding-inline:12px}section,.surface{padding:17px;border-radius:12px}.grid{grid-template-columns:1fr;gap:0}.summary{grid-template-columns:1fr 1fr;gap:14px}.tiles{display:none}nav{gap:15px}.metric b{font-size:24px}.controls{gap:5px}button{padding:6px 9px}h2{font-size:20px}.box{padding:14px}}
+</style>
+<header><div class="brand"><b>雀</b>雀研室　/　自家四麻</div><nav><a href="#match">实战首步</a><a href="#style">牌风取舍</a><a href="#cal">检验尺度</a><a href="#sim">整场对照</a><a href="#sources">牌谱索引</a></nav></header>
+<main>
+<div class="surface" id="top">
+  <div class="hero"><div><div class="kicker">自家自动决策　 /　基础牌风</div>
+  <h1>自家四麻离魂天有多远</h1>
+  <p id="headline"></p></div><div class="tiles" aria-hidden="true"><span>東</span><span>中</span><span>發</span></div></div>
+  <div id="overview" class="summary"></div>
+</div>
+<section id="match">
+  <div class="topline"><h2>实战首步能多拿几分</h2><div class="controls" id="cohorts" aria-label="实战样本"></div></div>
+  <p id="context"></p>
+  <div id="population" class="summary"></div>
+  <hr>
+  <div class="topline"><strong>相对真人实际选择的局末点差</strong><div class="controls" id="judges" aria-label="续打模型"></div></div>
+  <p class="muted">单位为每个选择的平均点数。点在中线右侧代表程序多得分，横线表示 95% 区间。区间跨零时，两边都有可能占优。</p>
+  <div id="results" class="tabular"></div>
+  <p class="box" id="readout" aria-live="polite"></p>
+  <p class="muted" id="sensitivity"></p>
+  <details><summary>取样及排除细节</summary><div id="inclusion"></div></details>
+</section>
+<section id="direct">
+  <div class="topline"><h2>这张打出后，有人能立即荣和吗</h2><div class="controls" id="risk-scope" aria-label="弃牌范围"></div></div>
+  <p id="risk-note"></p>
+  <div class="tabular" id="risk-table"></div>
+  <p class="box" id="risk-diff"></p>
+  <p class="muted" id="risk-check"></p>
+  <p class="muted">先把首步选择固定，再按原局各家当时的手牌、役与振听状态复核，不依赖后续模拟。能荣和指至少一家有合法荣和选项，未必会点。多个赢家也只计一次。牌形听牌只指打完后向听数为零，不保证有役、还有和牌或最终能赢。</p>
+  <div id="wide">
+    <hr><div class="topline"><h2>名册中其余半庄的逐次弃牌复核</h2><div class="controls" id="weight" aria-label="统计权重"></div></div>
+    <p id="wide-note"></p>
+    <div class="tabular" id="wide-table"></div>
+    <p class="muted" id="wide-audit"></p>
+    <p class="muted">仅检查升段后名册组，不随上面的样本和续打模型切换。双方在相同局面下各选一次。下表差值为自家减去真人，以百分点表示。方括号为按牌手整组重抽的 95% 区间。面对立直和牌风改选都是全部弃牌的子集。</p>
+  </div>
+</section>
+<section id="style">
+  <div class="topline"><h2>基础牌风实际改了哪些选择</h2><span class="muted" id="active"></span></div>
+  <p>整场攻守已经改过的动作优先保留。其余机会只在候选分差接近时，参考三份基础牌风的多数意见。这里按各类机会计算比例。</p>
+  <div id="choices" class="tabular"></div>
+  <p class="muted" id="foot"></p>
+  <div id="recheck" class="box">
+    <h3>同一步多次换牌山，改选的得失还一样吗</h3>
+    <p id="recheck-note"></p>
+    <div id="recheck-table" class="tabular"></div>
+    <p class="muted">对比原有整场攻守，每个局面等权，正数表示基础牌风得点更多。括号内是按牌手或实况日期分组的 95% 区间。换牌山能减少摸牌的偶然性，无法增加真人局面数。各类改选仅供复盘。</p>
+  </div>
+  <div id="example" class="box"></div>
+  <details id="contexts">
+    <summary>不同局面下，其他实战半庄里的牌手怎么取舍</summary>
+    <p id="context-hands"></p>
+    <div class="tabular" id="context-table"></div>
+    <p class="muted" id="context-limits"></p>
+  </details>
+  <details><summary>分开检查每类改选的收益和不确定性</summary>
+    <div id="detail-cost" class="tabular"></div>
+    <p class="muted">这里只比较基础牌风实际改选的局面。每行表示对原有整场攻守的首步增减点。局面少时，单次和牌或放铳就可能大幅影响均值。切换上方的续打模型可以再核对一次。</p>
+  </details>
+</section>
+<section id="cal">
+  <h2>这把尺能分清相近水平吗</h2>
+  <p>把同一批牌手升段至少 31 天前的王座场，和升段后的对局分开检验。下表比较程序相对这些牌手的得分优势缩小了多少，每位牌手等权。</p>
+  <div id="calibration" class="tabular"></div>
+  <div id="strength" class="box"></div>
+  <div class="box" id="rooms">
+    <h3>另一组实战对照</h3>
+    <p id="rooms-note"></p>
+    <div id="rooms-table" class="tabular"></div>
+    <p id="rooms-outcome"></p>
+  </div>
+  <div class="grid"><div class="box"><h3>明显弱的选择</h3><p id="negative"></p></div><div class="box"><h3>未参与基础牌风拟合的牌手</h3><p id="outside"></p></div></div>
+  <details>
+    <summary>要验证整场达到魂天水平，还差哪一步</summary>
+    <p>需要核实四麻段位的牌手参加离线盲测。事先固定规则、程序版本、对手、样本量和判定标准。真人和自家分别用同一牌山、同一初始座位对阵相同的三个对手，完整打到结算。轮换座位，避免同一位真人再次见到用过的牌山。</p>
+    <p>按牌手和牌山分组计算每场净得点差的单侧下界。如果要求至少持平，只有下界也不低于零才有足够证据。还应换一组对手复测。这里的首步续打和模拟对局不能替代这项检验。</p>
+  </details>
+  <details><summary>还缺什么证据才能判断整场水平</summary>
+    <p>首步对照只替换一个动作。后续由共同的程序接手，无法知道原牌手接下来会怎样调整。两边接近或点差区间跨零，都不足以证明整场水平相同。</p>
+    <p><a href="https://mahjongsoul.com/news/407" target="_blank" rel="noreferrer">雀魂公告</a>说明，2026 年 12 月 23 日开放的「天外有天」要求达到魂天。若日后有公开牌谱能核实该场次与四麻规则，可单独留作外部检验。这批牌谱未计入本报告。</p>
+    <p>更直接的验证需要能核对当时四麻段位的牌手参加离线盲测。先固定程序、规则和能接受的每小局得点差，再在独立牌桌上互换座位，使用成组的相同牌山。每人只看一次同一副牌，避免记住后续进张。按牌手和牌山成组计算区间，检查点差下界和放铳损失，最后再换一批牌手复测。</p>
+  </details>
+</section>
+<section id="sim"><div class="topline"><h2>连续打完整场半庄</h2><div id="seeds" class="controls" aria-label="牌山批次"></div></div>
+  <p>每组先跑一桌原生 Mortal，再让两种自家策略各轮换四个座位，另外三家始终使用原生。每组九桌一起统计，避免把同一牌山当成九个独立样本。</p>
+  <div class="tabular" id="simulation"></div>
+  <div id="effect" class="grid"></div>
+  <p id="usage" class="muted" style="margin-top:14px"></p>
+</section>
+<section id="components">
+  <h2>哪类改选影响了放铳</h2>
+  <p id="component-note"></p>
+  <div class="tabular" id="component-table"></div>
+  <p class="muted">各行比较完整牌风与仅取消该项的版本。放铳率为正表示保留该项后更多放铳。方括号为每项指标对四类比较校正后的区间，跨零时不能确认增减。改选会改变之后的摸牌和对手应对，四行不能相加。</p>
+  <div id="calls">
+    <hr><h2>换一批牌山再查吃碰</h2>
+    <p><strong id="call-replication"></strong></p>
+    <p id="call-note"></p>
+    <div class="tabular" id="call-table"></div>
+    <p class="muted">各行都从完整牌风出发，只取消该方向的改选。同一场可以两个方向都触发。三项比较的区间校正为 98.33%。这里单独看这批新牌山，避免用提出问题的同一批对局验证结论。</p>
+  </div>
+</section>
+<section id="sources">
+  <div class="topline"><h2>核对公开牌谱</h2><div class="controls"><label for="cohort">来源</label><select id="cohort"></select><label for="person">牌手</label><select id="person"></select></div></div>
+  <p id="source-note"></p>
+  <div class="box" id="catalog"></div>
+  <details id="full-reference"><summary>这些牌手在完整半庄里的实际表现</summary>
+    <p id="reference-note"></p><div class="tabular" id="reference-table"></div>
+    <p class="muted">这里按每位牌手的实际小局数计算各项比例。副露局指至少一次吃、碰或明杠。不同年代的对手、规则和开局不同，这组数据只能提供实战背景，不能直接换算程序的段位。</p>
+  </details>
+  <div id="games" class="tabular"></div>
+  <p class="muted">牌谱编号取自存档。点击链接才会打开外部网页，雀魂原站可能需要登录，旧牌谱也可能无法播放。名册序号只标识公开条目，不能证明账号由谁操作。</p>
+  <details id="method"><summary>研究方法、证据范围与原始来源</summary>
+  <ul>
+    <li>使用<a href="https://huggingface.co/datasets/nikketryhard/tenhou-houou-mjai/tree/6450bb584cef43ede3b514df48e301a832c6818b" target="_blank" rel="noreferrer">公开四麻王座场档案</a>，按归档 SHA-256 校验。对照<a href="https://nekomimi.ws/~nikukyu/jantama/konten.txt" target="_blank" rel="noreferrer">四麻历史名册</a>和<a href="https://nekomimi.ws/~nikukyu/jantama/jt_brank.html" target="_blank" rel="noreferrer">旧规则说明</a>。早期组排除有歧义和已用过的昵称，每人每天最多抽一场，每人合计最多四场。排除升段当天和次日，最晚取到 2021 年 8 月 24 日。</li>
+    <li>较晚的样本按实况标题、王座场日期和昵称交叉定位。剔除旧题库重叠及同桌多人匹配。两组均没有官方逐局段位字段，不能排除重名、改名或同日段位变化。</li>
+    <li id="inventory"></li>
+    <li>在可选择的局面中按对局编号、小局和事件编号散列抽取约四分之一。保留当时已发生的动作和四手实体牌，未知牌山重排 16 次。每个模型只看本座的手牌与公开信息。立直与宣言牌作为一个选择，手切和摸切分开。相同首步共享结算，差值为零。</li>
+    <li>每条分支走完当前小局。两次实验只更换共同续打的参数，首步仍由各自策略决定。重排先在局面内平均，再以历史名册牌手或实况日期为单位重抽 10,000 次。只测单步得失，不能相加为半庄分数，也无法复原真人改变打法后的应对。</li>
+    <li><a href="https://huggingface.co/haor/Mortal-S42" target="_blank" rel="noreferrer">Mortal-S42</a> 使用过高段雀魂牌谱，底层训练对局编号未公开，无法排除重叠。<a href="https://huggingface.co/Yuchen1457/mortal-582500" target="_blank" rel="noreferrer">Mortal 582500</a> 属于同一模型家族。两套参数都不能充当独立裁判。</li>
+    <li id="corpora"></li>
+    <li id="fit"></li>
+  </ul></details>
+</section>
+</main>
+<footer>雀研室　/　本地报告　 ·　所有统计在本地生成。切换样本只改变本页展示。</footer>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('data').textContent);
+const groups={history:'升段后名册',evidence:'同日公开实况',earlier:'升段前对照'};
+const models=['S42 续打','582500 续打'];
+const labels=['原生 Mortal','原有整场攻守','自家基础牌风'];
+const topics={call:'选择吃碰',reach:'宣告立直',safe:'打单家现物',honor:'保留孤张役牌'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const fmt=n=>n.toLocaleString('zh-CN');
+const rate=n=>(n*100).toFixed(2)+'%';
+const sign=(n,d=1)=>(n>0?'+':'')+n.toFixed(d);
+const date=x=>'20'+x.slice(0,2)+'-'+x.slice(2,4)+'-'+x.slice(4,6);
+const set=(id,html)=>{$(id).innerHTML=html};
+const link=(url,title)=>'<a href="'+esc(url)+'" target="_blank" rel="noreferrer">'+esc(title)+'</a>';
+const metric=(n,txt)=>'<div class="metric"><b>'+fmt(n)+'</b><small>'+esc(txt)+'</small></div>';
+const table=(heads,rows,focus=-1)=>'<table><thead><tr>'+heads.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr'+(i===focus?' class="feature"':'')+'>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const band=(r,j,k)=>r.bands?'['+sign(r.bands[0][j][k])+', '+sign(r.bands[1][j][k])+']':'样本不足';
+const score=(r,j,k)=>r?sign(r.means[j][k])+' 点　'+band(r,j,k):'样本不足';
+let cohort='history',judge=0,batch=0,exampleKind='call',riskScope='all';
+function tabs(id,choices,current,fn){
+  set(id,Object.entries(choices).map(([k,v])=>'<button type="button" aria-pressed="'+(String(current)===k)+'">'+esc(v)+'</button>').join(''));
+  [...$(id).querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{
+    fn(Object.keys(choices)[i]);
+    $(id).querySelectorAll('button')[i]?.focus({preventScroll:true});
+  });
+}
+function interval(r,k,range){
+  if(!r.bands)return '—';
+  const x=n=>50+45*n/range;
+  const a=x(r.bands[0][judge][k]),b=x(r.bands[1][judge][k]),c=x(r.means[judge][k]);
+  return '<div class="band" aria-hidden="true"><span style="left:'+a+'%;width:'+(b-a)+'%"></span><i style="left:'+c+'%"></i></div>';
+}
+function selection(){
+  const sample=data[cohort],g=sample.groups,r=g.all;
+  tabs('cohorts',groups,cohort,k=>{cohort=k;exampleKind='call';selection();sources()});
+  tabs('judges',models,judge,k=>{judge=+k;selection()});
+  $('context').textContent=cohort==='history'?'按无降段时期的四麻名册定位升段后的对局，按牌手计算区间。':cohort==='earlier'?'在同一批名册中取升段至少 31 天前的王座场，作为强手对照。':'同日公开实况标题提到魂天，档案中的昵称与日期匹配。按实况日期计算区间。';
+  set('population',metric(sample.players.length,'匹配牌手')+metric(sample.usedGames,'纳入半庄')+metric(r.n,'可比较局面')+metric(sample.continuations,'两套参数实际续打小局'));
+  const range=Math.max(1,...(r.bands||[]).flatMap(x=>x[judge].slice(0,3)).map(Math.abs));
+  set('results',table(['首步','相对实战点差','95% 区间','少得分　 /　 多得分'],labels.map((s,k)=>[s,sign(r.means[judge][k]),band(r,judge,k),interval(r,k,range)]),2));
+  const lo=r.bands?.[0][judge][2],hi=r.bands?.[1][judge][2];
+  const note=lo>0?'这批局面中，基础牌风首步平均得分更高。':hi<0?'这批局面中，真人首步平均得分更高。':'区间包含零，无法确认哪边更好。';
+  $('readout').textContent=note+' 换另一套参数续打，自家相对实战为 '+score(r,1-judge,2)+'。这只是同一局面首步的差距。';
+  const leave=sample.players.filter(p=>p.without).map(p=>p.without[judge][2]);
+  const most=Math.max(...sample.players.map(p=>p.games));
+  $('sensitivity').textContent='出场最多的一位占 '+rate(most/sample.games)+'。'+(leave.length>1?'每次排除一位再计算，自家相对真人首步的均值范围为 '+sign(Math.min(...leave))+' 到 '+sign(Math.max(...leave))+' 点。':'牌手数量不足以逐一排除复核。');
+  set('inclusion',table(['来源','可选机会','预抽局面','抢碰等不确定','其他排除','最终纳入'],sample.runs.map(v=>[v.year==='history'?'旧制升段后':v.year==='earlier'?'旧制升段前':v.year,fmt(v.options),fmt(v.drawn),v.contested||0,fmt(v.drawn-v.valid-(v.contested||0)),fmt(v.valid)]))+'<p>遇到和牌、杠、九种九牌和已立直后的强制动作不进分母。开杠后的牌山不再重建。可选机会包括普通弃牌和副露后的选牌。</p>');
+  $('active').textContent=groups[cohort]+' · '+models[judge];
+  const counts=sample.activity.counts;
+  set('choices',table(['同样的选择机会','机会','真人','原生','整场攻守','基础牌风','改为选择','改为放弃'],Object.keys(topics).map(k=>{
+    const v=counts[k];return [topics[k],fmt(v.n||0),...['human','base','planned','style'].map(a=>v.n?rate((v[a]||0)/v.n):'—'),fmt(v.added||0),fmt(v.removed||0)];
+  })));
+  const h=counts.honor;
+  $('foot').textContent='孤张役牌这一项中，改为先打的有 '+fmt(h.removed||0)+' 次，改为保留的有 '+fmt(h.added||0)+' 次。现物只针对立直的那一家。仅看基础牌风全部改选的 '+fmt(g.changed?.n||0)+' 个局面，自家相对原策略为 '+score(g.changed,judge,3)+'。';
+  set('detail-cost',table(['主题','改选数','涉及半庄','相对原策略','95% 区间'],Object.keys(topics).map(k=>{
+    const row=g.topics?.[k]?.changed;
+    return row?[topics[k],fmt(row.n),fmt(row.games),sign(row.means[judge][3]),band(row,judge,3)]:[topics[k],0,0,'—','—'];
+  })));
+  example();
+  contexts(sample);
+  immediate(sample);
+  const again=data.recheck?.[cohort];
+  $('recheck').hidden=!again;
+  if(again){
+    $('recheck-note').textContent='原来改选的 '+fmt(again.all.n)+' 步全部保留，首步、对手起手和已发生事件固定。每步另换 '+fmt(data.recheck.repeats)+' 组未发牌，单独计算。';
+    const costs=[['所有改选',g.changed,again.all],...Object.keys(topics)
+      .filter(k=>again.topics[k]).map(k=>[topics[k],g.topics[k].changed,again.topics[k]])];
+    set('recheck-table',table(['改选类别','局面','初测 '+fmt(data.recheck.offset)+' 组','复测 '+fmt(data.recheck.repeats)+' 组'],
+      costs.map(([title,old,extra])=>[title,fmt(extra.n),score(old,judge,3),score(extra,judge,3)]),0));
+  }
+  const ctrl=g.control;
+  $('negative').textContent='从抽中的机会再取约八分之一，只在可以摸切时强制摸切。相对原生的点差为 '+score(ctrl,judge,4)+'。';
+  $('outside').textContent='当前样本排除参与牌风拟合的账号后剩 '+fmt(g.external?.games||0)+' 场，自家相对实战为 '+score(g.external,judge,2)+'。';
+}
+function immediate(sample){
+  const r=sample.activity.risk;
+  $('direct').hidden=!r?.all;
+  if(!r?.all)return;
+  const options={all:'全部弃牌',threat:'对手已立直',changed:'牌风改选'};
+  for(const k of Object.keys(options))if(!r[k])delete options[k];
+  if(!options[riskScope])riskScope='all';
+  tabs('risk-scope',options,riskScope,k=>{riskScope=k;immediate(sample)});
+  const x=r[riskScope],t=x.total,n=x.n;
+  $('risk-note').textContent=groups[cohort]+' · '+fmt(n)+' 个能自主选择的弃牌局面，含立直宣言牌。真人选择中有 '+fmt(x.actual)+' 次在原局实际放铳。';
+  const names={human:'真人实战',base:labels[0],planned:labels[1],style:labels[2]};
+  const cell=v=>fmt(v)+'　'+rate(v/n);
+  set('risk-table',table(['选择','对手能荣和','相对真人新增','相对真人避开','打完后牌形听牌'],Object.entries(names).map(([k,v])=>
+    [v,cell(t[k].ron),k==='human'?'—':fmt(t[k].new),k==='human'?'—':fmt(t[k].avoided),cell(t[k].tenpai)]),3));
+  function shift(key,index){
+    const delta=(t.style[key]-t.human[key])/n;
+    return sign(100*delta,2)+' 个百分点'+(x.bands?'　['+x.bands.map(a=>sign(100*a[index],2)).join(', ')+']':'');
+  }
+  $('risk-diff').textContent='自家相对真人，给对手荣和机会的比例变化 '+shift('ron',0)+'，听牌比例变化 '+shift('tenpai',1)+'。';
+  $('risk-check').textContent='这组共复核 '+fmt(r.checked)+' 个弃牌局面。两套规则判断不一致或未复现实际荣和的 '+fmt(r.excluded)+' 个局面整行剔除。原局 '+fmt(r.real)+' 次实际放铳中，未被两套规则同时识别的有 '+fmt(r.missed)+' 次。方括号为分组抽样的 95% 区间。';
+}
+function wide(mode='equal'){
+  const r=data.direct;
+  $('wide').hidden=!r;
+  if(!r)return;
+  tabs('weight',{equal:'每位牌手等权',weighted:'每次弃牌等权'},mode,wide);
+  const t=r.summary,a=r.audit;
+  $('wide-note').textContent='另取 '+fmt(a.games)+' 场、'+fmt(a.hands)+' 小局，整桌排除实战续打样本。'+
+    (mode==='equal'?'本视图每项只纳入至少 '+r.minimum+' 场且该类选择至少 '+r.minimum+' 次的牌手，每人权重相同。':'本视图按参与的实际弃牌次数计算比例，打得多的牌手影响更大。');
+  const rows=[];
+  for(const [k,title] of Object.entries({all:'全部弃牌',threat:'对手已立直',changed:'基础牌风改选'})){
+    const g=r[k][mode];
+    if(!g)continue;
+    for(const [i,what] of ['对手能荣和','牌形听牌'].entries()){
+      const p=g.rates;
+      const diff=sign((p.style[i]-p.human[i])*100,3);
+      const ci=g.bands?'　['+g.bands.map(b=>sign(100*b[i],3)).join(', ')+']':'';
+      rows.push([title+' · '+what,fmt(g.people),fmt(g.n),...['human','base','planned','style'].map(n=>rate(p[n][i])),diff+ci]);
+    }
+  }
+  set('wide-table',table(['局面与指标','牌手','弃牌机会','实战','原生','整场攻守','基础牌风','差值 · 百分点'],rows));
+  $('wide-audit').textContent='共复核 '+fmt(t.checked)+' 次弃牌，剔除 '+fmt(t.excluded)+' 次规则分歧，保留 '+fmt(t.verified)+' 次。原局有 '+fmt(t.real)+' 次实际放铳，未被两套规则同时识别的有 '+fmt(t.missed)+' 次。';
+}
+function contexts(sample){
+  const ref=data.context;
+  const show=!!ref&&cohort==='history';
+  $('contexts').hidden=!show;
+  if(!show)return;
+  const rows=[];
+  const groups={
+    call:['未副露时吃碰','已有副露时吃碰'],
+    reach:['无人立直时立直','有人立直时追立直'],
+    safe:['一向听以内打现物','两向听以上打现物'],
+    honor:['第 4 巡前保留孤张役牌','第 4 至 7 巡保留孤张役牌']
+  };
+  for(const [k,items] of Object.entries(groups))items.forEach((title,i)=>{
+    const c=sample.activity.contexts[k][i],v=ref.counts[k][i];
+    const rates=['human','planned','style'].map(a=>c.n?rate((c[a]||0)/c.n):'—');
+    const spread=v.spread?v.spread.map(n=>rate(n)):[];
+    rows.push([title,fmt(c.n||0),...rates,fmt(v.n),v.n?rate(v.chosen/v.n):'—',
+      spread.length?spread[0]+' 至 '+spread[2]:'样本不足',fmt(v.players)]);
+  });
+  $('context-hands').textContent='左侧是名册续打的 '+fmt(sample.games)+' 场。右侧另取 '+fmt(ref.players)+' 位牌手在其他 '+fmt(ref.audit.games)+' 场、'+fmt(ref.audit.hands)+' 个小局中的全部合格机会。同一位牌手可出现在两组，但两组没有相同半庄。';
+  set('context-table',table(['场景','续打机会','真人','原策略','基础牌风','另取机会','另取真人','牌手中间一半','人数'],rows));
+  $('context-limits').textContent='右侧最后两列只计该项至少有 '+ref.minimum+' 次机会的牌手。统计按人等权取四分位数。不同半庄的牌型并不相同，比例只描述打法。';
+}
+function example(){
+  const examples=data[cohort].activity.examples;
+  const keys=Object.keys(topics).filter(k=>examples[k]);
+  if(!keys.length){$('example').textContent='这一组没有改选示例。';return}
+  if(!keys.includes(exampleKind))exampleKind=keys[0];
+  const e=examples[exampleKind];
+  const chips=e.tiles.map(t=>'<span class="'+(/[索发]/.test(t)?'green':/[万中赤]/.test(t)?'red':'')+'">'+esc(t)+'</span>').join('');
+  set('example','<div class="topline"><h3>实战改选示例</h3><div id="example-tabs" class="controls"></div></div><p>'+esc(e.table)+'　·　'+esc(e.event)+'　·　宝牌指示 '+esc(e.marker.join('、'))+'</p><div class="hand">'+chips+'</div>'+(e.melds.length?'<p>副露　'+esc(e.melds.map(m=>m.join(' ')).join('　'))+'</p>':'')+'<div class="tabular">'+table(['实战','原生','整场攻守','自家基础牌风'],[[...['human','base','planned','style'].map(k=>esc(e.actions[k]))]])+'</div><small>'+link('https://game.maj-soul.com/1/?paipu='+e.game,'打开原牌谱')+'　'+esc(e.name)+' · '+date(e.game)+' · 座位 '+(e.seat+1)+' · 第 '+(e.hand+1)+' 小局 · 第 '+(e.step+1)+' 个局内事件 · 按编号抽例，未按输赢挑选。</small>');
+  tabs('example-tabs',Object.fromEntries(keys.map(k=>[k,topics[k]])),exampleKind,k=>{exampleKind=k;example()});
+}
+function calibration(){
+  const r=data.rooms;
+  $('rooms').hidden=!r;
+  if(r){
+    $('rooms-note').textContent='单独抽取 2020 年玉之间 '+fmt(r.games)+' 场，共 '+fmt(r.choices)+' 个选择。每个日期和座位昵称只取一场。把吃碰、立直、现物、孤张役牌、普通弃牌和副露后弃牌的比例调到与名册组相同，再比较程序相对真人多得的点数。';
+    set('rooms-table',table(['共同续打','升段后名册','玉之间抽样','玉之间减名册','差值 95% 区间'],models.map((m,j)=>[
+      m,sign(r.post[j]),sign(r.control[j]),sign(r.gap[j]),'['+r.bands.map(b=>sign(b[j])).join(', ')+']'
+    ])));
+    $('rooms-outcome').textContent=(r.bands[0].every(v=>v>0)?'两套续打都测到程序对玉之间样本有更大的得点优势。':'两套续打没有一致确认程序对玉之间样本有更大的得点优势。')+' 房间不能代表个人段位，牌局和对手也有差别。玉之间对照不计入魂天候选数。';
+  }
+  const c=data.calibration;
+  if(!c){$('strength').textContent='没有足够的配对牌手。';return}
+  set('calibration',table(['同批 '+fmt(c.players)+' 位牌手','升段前相对优势','升段后相对优势','缩小量','95% 区间'],models.map((m,j)=>[m,sign(c.before[j][2]),sign(c.after[j][2]),sign(c.means[j][2]),band(c,j,2)])));
+  const ok=[0,1].every(j=>c.bands[0][j][2]>0);
+  $('strength').textContent=(ok?'两套续打都测到了升段后优势缩小。':'两套续打没有一致确认升段后差距缩小。')+' 升段前已能在王座场打牌，时间、对手和牌局也不同。这个对照只能帮助判断检验灵敏度，不能作为授予段位的标准。';
+}
+function sim(){
+  const s=data.simulation,m=[s.combined,...s.batches,data.calls?.main][batch];
+  const choices=['前两批合并','首批','复测'];
+  if(data.calls?.main)choices.push('新牌山复核');
+  tabs('seeds',choices,batch,k=>{batch=+k;sim()});
+  set('simulation',table(['策略','自家小局数','和牌率','放铳率','每小局净得点'],m.rates.map((r,i)=>[labels[i],fmt(m.totals[i][3]),rate(r[1]),rate(r[2]),sign(r[0],2)]),2));
+  function diff(i,k,count,unit){
+    return sign(m.effect[i][k]*count,2)+unit+'　['+m.interval.map(x=>sign(x[i][k]*count,2)).join(', ')+']';
+  }
+  set('effect',[0,1].map(i=>'<div class="box"><h3>基础牌风对比'+labels[i]+'</h3><p>每局净得点　'+diff(i,0,1,' 点')+'<br>和牌率　'+diff(i,1,100,' 个百分点')+'<br>放铳率　'+diff(i,2,100,' 个百分点')+'</p></div>').join(''));
+  $('usage').textContent=fmt(m.seeds)+' 组牌山，共 '+fmt(m.games)+' 场、'+fmt(m.hands)+' 小局。自家使用基础牌风的 '+fmt(m.seeds*4)+' 场中，有 '+fmt(m.activity.different)+' 场实际改选，累计 '+fmt(m.activity.style)+' 次。方括号为整组抽样的 95% 区间。';
+}
+function components(){
+  const c=data.components;
+  $('components').hidden=!c;
+  if(!c)return;
+  $('component-note').textContent='对合并的 '+fmt(c.seeds)+' 组牌山，依次只取消一类改选。复现原来 '+fmt(c.checked)+' 桌，再增跑 '+fmt(c.extra)+' 桌对照，同一组牌山只计一个样本。';
+  const names={call:'吃碰',reach:'立直',safe:'单家现物',honor:'孤张役牌'};
+  function comparison(item,titles){
+    function value(k,i){
+      const m=i===0?1:100;
+      const d=i===0?1:3;
+      return sign(item.effect[k][i]*m,d)+'　['+item.bands[k].map(v=>sign(v[i]*m,d)).join(', ')+']';
+    }
+    return table(['保留的改选','受影响半庄','放铳率差 · 百分点','和牌率差 · 百分点','净得点差 · 每小局'],Object.entries(titles).map(([k,t])=>[t,fmt(item.active[k]),value(k,2),value(k,1),value(k,0)]));
+  }
+  set('component-table',comparison(c,names));
+  const fresh=data.calls;
+  $('calls').hidden=!fresh;
+  if(!fresh)return;
+  const callDelta=item=>sign(100*item.effect.call[2],3);
+  const direction=item=>item.bands.call[0][2]>0?1:item.bands.call[1][2]<0?-1:0;
+  const repeated=direction(c)!==0&&direction(c)===direction(fresh);
+  $('call-replication').textContent='保留吃碰改选后，首批放铳率差为 '+callDelta(c)+' 个百分点，新牌山为 '+callDelta(fresh)+' 个百分点。'+
+    (repeated?'两批校正后的区间都在零的同一侧。':'两批数据尚不能说明放铳率会稳定上升或下降。');
+  $('call-note').textContent='另外抽取 '+fmt(fresh.seeds)+' 组牌山。三种策略轮换 '+fmt(fresh.checked)+' 桌，另跑 '+fmt(fresh.extra)+' 桌分项对照。完整牌风在 '+fmt(fresh.seeds*4)+' 场自家半庄中改变了 '+fmt(fresh.main.activity.call_changes)+' 次吃碰决定。';
+  set('call-table',comparison(fresh,{call:'全部吃碰改选',enter:'原先跳过，改为吃碰',skip:'原先吃碰，改为跳过'}));
+}
+function sources(){
+  const sample=data[cohort];
+  $('cohort').value=cohort;
+  set('person','<option value="">全部牌手</option>'+sample.players.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+' · '+p.games+' 场</option>').join(''));
+  $('person').value='';
+  $('person').onchange=()=>{
+    const selected=sample.index.filter(m=>!$('person').value||m.name===$('person').value);
+    const subtitle=cohort==='evidence'?'同日公开实况和档案昵称相符。':'按名册序号、升段日期和归档日期核对。';
+    $('source-note').textContent=subtitle+' 当前显示 '+fmt(selected.length)+' 场。';
+    const links=new Map(sample.links.map(v=>[v.name+v.date,v.source]));
+    set('games',table(['牌手','归档日期',cohort==='evidence'?'实况':'升段日','档案座位','公开牌谱编号'],selected.map(m=>[esc(m.name),date(m.date),m.promoted?date(m.promoted):link('https://www.youtube.com/watch?v='+links.get(m.name+m.date),'查看标题'),m.seat+1,link('https://game.maj-soul.com/1/?paipu='+m.game,m.game)])));
+  };
+  $('person').onchange();
+}
+function init(){
+  const g=data.history.groups.all;
+  const count=data.history.games+data.evidence.games;
+  const n=data.history.groups.all.n+data.evidence.groups.all.n;
+  const recent=data.evidence.groups.all;
+  const pair=r=>r.means.map(values=>sign(values[2])).join(' / ')+' 点';
+  $('headline').textContent='两套权重续打，自家首步相对真人在升段后名册组平均 '+pair(g)+'，同日实况组平均 '+pair(recent)+'。档案缺少逐局段位，这些结果还不能确认整场牌力达到魂天。';
+  const simulated=data.simulation.combined.games+(data.components?.extra||0)+(data.calls?.checked||0)+(data.calls?.extra||0);
+  set('overview',metric(count,'升段后与同日实况半庄')+metric(n,'两组实战选择')+metric(data.earlier.games,'另取升段前半庄')+metric(simulated,'整场模拟半庄（含分项）'));
+  set('cohort',Object.entries(groups).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join(''));
+  $('cohort').onchange=()=>{cohort=$('cohort').value;selection();sources()};
+  const ref=data.catalog?.reference;
+  $('full-reference').hidden=!ref?.metrics?.win;
+  if(ref?.metrics?.win){
+    $('reference-note').textContent='从全部旧制升段后记录里取至少有 '+ref.minimum+' 场的 '+fmt(ref.players)+' 位牌手，共 '+fmt(ref.games)+' 场，'+fmt(ref.hands)+' 小局。每位牌手权重相同。';
+    const titles={win:'和牌率',deal:'放铳率',reach:'立直率',open:'副露率'};
+    set('reference-table',table(['实战指标','下四分位','中位数','上四分位'],Object.entries(titles).map(([k,t])=>[t,...ref.metrics[k].map(v=>rate(v))])));
+  }
+  if(data.catalog){
+    const c=data.catalog;
+    $('inventory').textContent='逐家核对牌张进出、赤牌、手切和摸切。旧制升段后有 '+fmt(c.excludedInventory||0)+' 场出现无法由起手和摸牌解释的动作，已从统计和索引中整场排除。';
+    set('catalog','<a href="konten-games.csv" download>完整公开编号索引 · CSV</a>　'+fmt(c.all)+' 场，'+fmt(c.hands)+' 小局。<br><small>含旧制升段后 '+fmt(c.old)+' 场和同日实况 '+fmt(c.modern)+' 场。其中 '+fmt(c.tested)+' 场进入续打对照。索引不混入升段前记录。</small>');
+  }
+  const corpus=data.corpora;
+  $('corpora').hidden=!corpus?.total;
+  if(corpus?.total)$('corpora').textContent='逐桌核对本机已有的 '+fmt(corpus.total)+' 场拟合与练习数据。本次三组实战续打共 '+fmt(corpus.evaluated)+' 场，包含升段前对照。牌谱编号重叠 '+corpus.overlap+' 场。这个检查不包含底层模型的训练集。';
+  set('fit','基础牌风参数 SHA-256　<code>'+esc(data.fit)+'</code>');
+  selection();wide();calibration();sim();components();sources();
+}
+init();
+</script>
+</html>

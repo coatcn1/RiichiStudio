@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>雀研室 · 魂天实战研究</title>
+<style>
+:root{color-scheme:dark;--bg:#0b151b;--panel:#11232b;--line:#284048;--soft:#9db9bd;--ink:#eff6ee;--green:#7ce3bd;--gold:#ffcf83;--table:#11322f;--r:17px;--font:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 22% 4%,#142830 0,transparent 50%),var(--bg);font:15px/1.6 var(--font);color:var(--ink);min-height:100vh;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit;cursor:pointer;background:#18313a;border:1px solid #32505b;border-radius:10px;min-height:40px;padding:7px 15px}
+button:hover:not(:disabled),select:hover{border-color:var(--green);color:var(--green)}
+button.primary{background:var(--green);color:#0b302d;font-weight:700;border-color:transparent}
+button.primary:hover:not(:disabled){background:#9befd0;color:#092521}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button,select,a{-webkit-tap-highlight-color:transparent}
+a{color:var(--green);text-underline-offset:4px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(22px,2.05vw,30px);letter-spacing:.01em;line-height:1.35}
+h2{font-size:18px}
+h3{font-size:15px}
+small,.muted{color:var(--soft)}
+small{font-size:13px}
+header{border-bottom:1px solid var(--line);background:#0e1a21}
+.wrap{width:min(1450px,96%);margin:0 auto}
+.bar,.group,.spread,.brand,nav{display:flex;align-items:center;gap:12px}
+.bar,.spread{justify-content:space-between}
+.bar{padding:14px 0;flex-wrap:wrap}
+.brand{font-weight:700;font-size:19px;white-space:nowrap}
+.brand span{color:var(--soft);font-size:14px;font-weight:500;border-left:1px solid var(--line);padding-left:14px}
+.logo{width:31px;height:38px;display:grid;grid-template-columns:repeat(2,1fr);place-items:center;background:var(--green);border-radius:7px;transform:rotate(-6deg);padding:4px;box-shadow:0 3px 0 #347967}
+.logo b{height:7px;width:7px;border:2px solid #0b302d;border-radius:50%}
+nav{gap:4px}
+nav button{background:transparent;border-color:transparent;color:var(--soft);font-weight:600}
+nav button[aria-pressed=true]{background:#1b3d3c;color:var(--green)}
+.tag{display:inline-block;color:var(--green);font-size:12px;font-weight:600;background:#193f39;border-radius:6px;padding:3px 9px;letter-spacing:.06em}
+.top{margin:22px 0 18px;gap:14px;flex-wrap:wrap}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--green);margin-bottom:5px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(305px,26%,360px);gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:21px;min-width:0}
+.table{border-radius:var(--r);border:1px solid #376255;background:radial-gradient(ellipse at 50% 20%,#174942,#0e312e 85%);padding:15px;min-width:0;box-shadow:inset 0 0 60px #041f1d55}
+.felt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+.rack,.roundbox{background:#0a2627a1;border:1px solid #ffffff19;border-radius:12px;padding:10px 12px;min-width:0}
+.rack{display:flex;flex-direction:column;gap:7px}
+.rack.danger{border-color:#ea9377;background:#40322a6e}
+.player{display:flex;gap:7px;align-items:center;font-weight:600}
+.wind{background:#def9ec1a;color:#bceade;font-size:13px;border-radius:5px;display:inline-block;padding:2px 6px}
+.wind.east{color:var(--gold);background:#ffe0931c}
+.score{margin-left:auto;font-size:16px;letter-spacing:.04em}
+.declare{font-size:12px;color:#ffa285}
+.tiles{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.piece{height:auto;width:var(--size);display:block;flex-shrink:0;filter:drop-shadow(0 2px 1px #0002);overflow:visible;vertical-align:middle}
+.river{--size:clamp(24px,2vw,32px);display:grid;gap:3px;grid-template-columns:repeat(6,minmax(0,1fr));max-width:calc(6 * var(--size) + 15px)}
+.river .piece{width:100%;min-width:0}
+.sets{display:flex;flex-wrap:wrap;gap:5px;align-items:center;--size:clamp(18px,1.65vw,25px)}
+.sets .tiles{gap:1px}
+.rack .sets{border-top:1px solid #ffffff16;padding-top:8px;margin-top:auto}
+.self .river{max-width:100%;display:flex;flex-wrap:wrap}
+.self .piece{width:min(4.35%,var(--size))}
+.self .sets .piece{width:var(--size)}
+.self{margin-top:12px}
+.roundbox{display:flex;flex-direction:column;justify-content:center;gap:8px;background:#0c2425;border-color:#5b7765;text-align:center}
+.roundbox{order:-1;grid-column:1/-1;flex-direction:row;align-items:center;gap:16px;flex-wrap:wrap}
+.roundbox strong{font-size:22px;color:var(--gold)}
+.roundbox .tiles{justify-content:center;--size:32px}
+.roundbox .muted{color:#b2ccc5;font-size:13px}
+.roundbox .line{width:1px;height:22px;margin:0 2px;background:#d3fee124}
+.center{justify-content:center}
+.given{outline:3px solid var(--gold);border-radius:5px}
+.handArea{margin-top:12px;padding:12px 10px;background:#0a20235e;border-radius:13px}
+.hand{margin:10px 0 3px;display:flex;gap:3px;align-items:flex-end;justify-content:center}
+.hand button{min-width:0;padding:0;min-height:0;aspect-ratio:48/67;width:6.38%;max-width:62px;border:0;background:transparent;border-radius:6px;position:relative}
+.hand button[disabled]{opacity:1}
+.hand button:not(:disabled):hover{transform:translateY(-7px)}
+.hand button:not(:disabled):focus-visible{transform:translateY(-5px)}
+.hand .piece{width:100%}
+.draw{margin-left:1.8%}
+.picked{outline:3px solid var(--green);outline-offset:0}
+.actual{outline:3px solid var(--gold);transform:translateY(-6px)}
+.hand .dead{opacity:.5!important}
+.detail{display:flex;flex-direction:column;gap:15px}
+.detail p,.notes{color:#c5d7d9;font-size:14px;line-height:1.75}
+.detail h2{font-size:20px;line-height:1.4}
+.prompt{font-size:16px}
+.options{display:grid;gap:8px}
+.options button{display:flex;justify-content:center;font-weight:600;align-items:center;gap:9px}
+.options button:disabled{opacity:.68}
+.options button.chosen{border-color:var(--green);color:var(--green);opacity:1}
+.summary{padding:12px 14px;background:#0b1a20;border-radius:11px;display:grid;gap:8px;font-size:14px}
+.summary .gold,.gold{color:var(--gold)}
+.summary .mint,.mint{color:var(--green)}
+.detail .foot{margin-top:auto;display:grid;gap:10px}
+.rule{border:0;border-top:1px solid var(--line);margin:0}
+.progress{height:5px;background:#263f45;border-radius:10px;overflow:hidden}
+.progress div{height:100%;background:var(--green)}
+.navbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.navbtn button{padding:7px 8px}
+.legend{font-size:13px;color:#a8c9c0;margin-top:13px}
+footer{font-size:13px;color:var(--soft);margin:18px 0 24px;padding-top:14px;border-top:1px solid var(--line)}
+#research,#proof{padding-bottom:12px}
+.grid,.kpis,.cols{display:grid;gap:16px;margin:16px 0}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpis strong{font-size:clamp(25px,2.1vw,34px);font-weight:600;display:block;letter-spacing:.01em;color:var(--ink);margin:3px 0}
+.kpis .panel{padding:16px 20px}
+.tableWrap{overflow-x:auto;margin:12px 0}
+table{width:100%;font-size:14px;border-collapse:collapse;white-space:nowrap;text-align:right}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--soft);font-size:13px;font-weight:500;background:#142b32}
+th:first-child,td:first-child{text-align:left}
+.trow{margin:14px 0 5px;font-size:14px}
+.track{margin-top:6px;background:#203842;height:8px;border-radius:6px;overflow:hidden}
+.track span{display:block;height:100%;background:var(--green);border-radius:6px}
+.track.alt span{background:var(--gold)}
+.explain{font-size:13px;color:var(--soft);margin-top:14px}
+.sequence{margin:0;font-size:14px}
+.sequence summary{color:var(--green)}
+.continuation{display:grid;max-height:220px;overflow:auto;margin-top:9px;gap:6px;background:#0c1c23;padding:10px;border-radius:9px}
+.moment{display:grid;grid-template-columns:42px auto;align-items:center;gap:8px;line-height:1.55}
+.moment b{font-weight:500;color:var(--soft)}
+.moment.mine b{color:var(--green)}
+.moment.outcome{display:block;border-top:1px solid var(--line);margin-top:5px;padding-top:8px;color:var(--gold)}
+.context{border-left:2px solid var(--green);padding-left:10px;color:#badbd0;font-size:13px}
+.filters{flex-wrap:wrap}
+.detailsPair{display:grid;gap:9px;margin-top:6px;font-size:14px}
+.detailsPair .spread{align-items:baseline;gap:12px}
+.detailsPair b{text-align:right}
+.ron{display:grid;gap:8px;padding-top:9px}
+.ronRows{display:grid;grid-template-columns:minmax(80px,1fr) 1fr 1fr;gap:6px 3px;font-size:13px;align-items:baseline}
+.ronRows>*:not(:nth-child(3n+1)){text-align:right}
+.ronRows b{font-variant-numeric:tabular-nums}
+.audit{margin:0;background:#162e34;border-radius:9px;padding:10px 12px}
+.audit summary{color:var(--green);font-size:14px}
+.audit small{line-height:1.62}
+.questions{display:flex;gap:12px;margin-top:15px;flex-wrap:wrap}
+.questions button{color:var(--green)}
+.questions b{color:var(--ink);font-size:17px}
+.notes+.notes{margin-top:10px}
+.drawList{display:flex;gap:8px 5px;flex-wrap:wrap;margin-top:8px;--size:26px}
+.drawList span{display:flex;align-items:center;gap:3px;color:var(--soft);font-size:13px}
+.drawInfo{margin:8px 0 0}
+.drawInfo summary{font-size:13px;color:#bdd6d5}
+.drawInfo strong{font-size:13px;margin-top:10px;display:block}
+.study-panel{margin-top:16px}
+@media(max-width:620px){.top .filters{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.filters select,.filters button{font-size:14px;width:100%}.filters select[hidden]+select{grid-column:1/-1}.bar nav{gap:0}.player{flex-wrap:wrap}}
+details{margin:14px 0}
+summary{cursor:pointer;font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:1130px){.layout{grid-template-columns:minmax(0,1fr) 288px;gap:12px}.rack{padding:8px}.panel{padding:16px}.table{padding:10px}.felt{gap:7px}.group{gap:6px}.player{font-size:13px;gap:5px}.score{font-size:14px}.bar>.tag{display:none}}
+@media(max-width:935px){.layout,.grid{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.detail .options{grid-template-columns:repeat(2,minmax(0,1fr))}.detail .foot{margin-top:0}.wrap{width:95%}.detail{gap:10px}.brand span{display:none}.top{margin:14px 0}.detail .foot{gap:8px}}
+@media(max-width:620px){header .bar{justify-content:center;gap:8px;padding:10px 0}nav button{padding:6px 10px;min-height:34px}.top>.group{flex-wrap:wrap}.felt{grid-template-columns:repeat(2,minmax(0,1fr))}.roundbox{order:-2;gap:6px}.roundbox .line{display:none}.roundbox strong{font-size:17px}.roundbox .tiles{--size:22px}.roundbox .muted{font-size:12px}.rack:nth-child(2){order:-1;grid-column:1/-1}.rack:nth-child(2) .river{display:flex;flex-wrap:wrap;max-width:100%}.rack:nth-child(2) .river .piece{width:8%}.self .river .piece{width:6.8%}.hand{gap:2px}.hand button{width:6.6%}.handArea{padding:10px 2px}.kpis{gap:8px}.kpis .panel{padding:12px}.rack{min-height:70px}.group{font-size:13px}.brand{font-size:16px}.logo{height:30px;width:24px}.legend{font-size:12px}select{padding:7px 8px;max-width:100%}}
+@media(max-width:520px){
+  .hand{display:grid;grid-template-columns:repeat(7,minmax(0,46px));gap:9px 4px;justify-content:center;padding:0 4px}
+  .hand button{width:100%}
+  .hand button.draw{margin-left:5px}
+  .handArea>.spread{flex-wrap:wrap;gap:5px}
+  .handArea>.spread strong{font-size:14px}
+  .handArea>.spread small{font-size:12px}
+  .options button{min-height:44px}
+  .navbtn button{min-height:44px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><div class="logo" aria-hidden="true"><b></b><b></b><b></b><b></b></div>雀研室<span>魂天实战研究</span></div>
+<nav aria-label="研究内容"><button data-nav="training" aria-pressed="true">实战练习</button><button data-nav="research" aria-pressed="false">局面选择</button><button data-nav="proof" aria-pressed="false">牌力检验</button></nav>
+<span class="tag">四麻半庄 · 离线</span>
+</div></header>
+<main class="wrap">
+<section id="training">
+<div class="spread top"><div><div id="theme" class="eyebrow"></div><h1 id="question"></h1></div>
+<div class="group filters"><select id="pack" aria-label="选择题库"><option value="main">基础题</option><option value="walk" id="walkPack">跟打一局</option><option value="duel" id="duelPack">三家对照</option><option value="core" id="corePack">进阶题 · 练习桌</option><option value="audit" id="auditPack">进阶题 · 情境版</option></select><select id="episode" aria-label="选择实战小局" hidden></select><select id="kind" aria-label="练习主题"><option value="all">全部主题</option><option value="call">吃碰取舍</option><option value="reach">立直选择</option><option value="safe">面对立直</option><option value="honor">早巡役牌</option></select>
+<select id="owner" aria-label="实战样本"></select><button id="shuffle">换一题</button></div></div>
+<div class="layout"><div class="table" id="board"></div><aside class="panel detail" id="detail" aria-live="polite"></aside></div>
+</section>
+<section id="research" hidden></section>
+<section id="proof" hidden></section>
+<footer class="spread"><span>本地练习 · 只展示该座位当时看到的牌。实战选择可供参考，未对答案判分。</span><span id="saveState"></span></footer>
+</main>
+<script type="application/json" id="payload"><!--STUDY-DATA--></script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("payload").textContent);
+const $ = id => document.getElementById(id);
+const people = D.totals[0].slice(1).map(x=>x.name);
+const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nameOf = n => n==='mark_ver2' ? 'マーク2' : esc(n);
+const digits = n => Number(n).toLocaleString('zh-CN');
+const pct = (v,n=1) => n ? (v*100/n).toFixed(1)+'%' : '样本不足';
+const sign = (n,precision=1) => (n>0?'+':'') + n.toFixed(precision);
+const captions = {call:'吃碰取舍',reach:'立直选择',safe:'面对立直',honor:'早巡役牌'};
+const topics = {call:'这张牌，要鸣吗？',reach:'现在要宣告立直吗？',safe:'对手立直了，你会打哪张？',honor:'这一巡，你会打哪张？'};
+const tip = {call:'先考虑开门后能靠什么役和牌，再看速度是否值得。',reach:'看一下等待、已有的役和对手动向，再决定是否要锁住手牌。',safe:'可以先找对立直者的现物，再判断保持牌形值得承担多大风险。',honor:'留意场风、自风和三元牌。对照孤张役牌和其他搭子的价值。'};
+const opts = {call:['还没开门','已开门'],reach:['无人立直','已有立直'],safe:['听牌或一向听','二向听或更远'],honor:['第 1–3 巡','第 4–7 巡']};
+const labels = {call:'选择吃碰',reach:'宣告立直',safe:'选择现物',honor:'没有打孤张役牌'};
+const winds='东南西北', places=['自家','下家','对家','上家'];
+const side=(v,i)=>places[(i-v.seat+4)%4];
+const wind=(v,i)=>winds[(i-v.oya+4)%4];
+const round=v=>winds['ESWN'.indexOf(v.wind)] + v.kyoku + '局';
+const norm=t=>t.replace('0','5');
+const label=t=>t[1]==='z' ? '东南西北白发中'[Number(t[0])-1] : (t[0]==='0'?'赤五':t[0])+({m:'万',p:'筒',s:'索'}[t[1]]);
+const shanten=n=>n===0?'听牌':n===-1?'和牌形':n+' 向听';
+const dateLabel=d=>'20'+d.slice(0,2)+'-'+d.slice(2,4)+'-'+d.slice(4);
+function video(id,text) {
+  return '<a href="https://www.youtube.com/watch?v='+encodeURIComponent(id)+'" target="_blank" rel="noopener noreferrer">'+esc(text)+' ↗</a>';
+}
+function tile(t,style='',mark=null) {
+  const n=Number(t[0])||5, suit=t[1], red='#b52633', blue='#103454', green='#07634c';
+  const tx=(s,y,w,col)=>'<text x="24" y="'+y+'" text-anchor="middle" font-size="'+w+'" font-weight="800" fill="'+col+'" font-family="KaiTi,STKaiti,Microsoft YaHei UI,serif">'+s+'</text>';
+  let ink='';
+  if(suit==='z') ink=n===5?'<rect x="9" y="9" width="30" height="45" rx="2" fill="none" stroke="'+blue+'" stroke-width="2.7"/>':tx('東南西北白發中'[n-1],44,35,n===7?red:n===6?green:blue);
+  else if(suit==='m') ink=tx('一二三四五六七八九'[n-1],28,26,t[0]==='0'?red:blue)+tx('萬',56,28,red);
+  else {
+    const corners=[[-1,-1],[1,-1],[-1,1],[1,1]];
+    const patterns=[[],[[0,0]],[[0,-1],[0,1]],[[-1,-1],[0,0],[1,1]],corners,corners.concat([[0,0]]),
+      [-1,0,1].flatMap(y=>[[-1,y],[1,y]]),[[0,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]],
+      [-1.23,-.41,.41,1.23].flatMap(y=>[[-1,y],[1,y]]),[-1,0,1].flatMap(y=>[[-1,y],[0,y],[1,y]])];
+    for(const [dx,dy] of patterns[n]) {
+      const x=24+dx*13.6,y=31+dy*17;
+      const color=t[0]==='0'||(n===5&&dx===0)||(n===7&&dy===-1)||(suit==='p'&&n===9&&dy===0)?red:suit==='s'?green:blue;
+      if(suit==='p') {
+        const radius=n===1?15:n<=5?7.7:6;
+        for(const [frac,c] of [[1,color],[.67,'#fffbec'],[.42,n===1?red:color]]) ink+='<circle cx="'+x+'" cy="'+y+'" r="'+radius*frac+'" fill="'+c+'"/>';
+      } else if(n===1) ink+=tx('一',27,24,green)+tx('索',53,26,green);
+      else ink+='<rect x="'+(x-4.2)+'" y="'+(y-6)+'" width="8.4" height="12" rx="2" fill="'+color+'"/><path d="M'+x+' '+(y-3)+'v6" stroke="#fffbec" stroke-width="1.7"/>';
+    }
+  }
+  const description=label(t)+(mark===null?'':(mark&1?' · 摸切':' · 手切')+(mark&2?' · 立直宣言牌':''));
+  const shade=mark&1?'#bce6fb':'#fffdf1';
+  if(mark&2)ink+='<rect x="0" y="59" width="48" height="8" rx="2" fill="#ee5a34"/>';
+  return '<svg role="img" aria-label="'+description+'" class="piece '+style+'" viewBox="0 0 48 67"><title>'+description+'</title><rect width="48" height="67" rx="5" fill="#a8b8b5"/><rect width="48" height="63" rx="5" fill="'+shade+'"/>'+ink+'</svg>';
+}
+function rack(v,i,self=false){
+  const riichi=v.reaches.includes(i);
+  const title='<div class="player"><span class="wind '+(v.oya===i?'east':'')+'">'+wind(v,i)+'</span>'+side(v,i)+(riichi?'<b class="declare">立直</b>':'')+'<span class="score">'+digits(v.scores[i])+'</span></div>';
+  const river=v.rivers[i].map((t,j)=>tile(t,v.kind==='call'&&i===v.last&&j+1===v.rivers[i].length?'given':'',v.marks?.[i][j])).join('');
+  const sets=v.melds[i].map(g=>'<div class="tiles">'+g.map(t=>tile(t)).join('')+'</div>').join('');
+  return '<div class="rack'+(self?' self':'')+(riichi?' danger':'')+'">'+title+(river?'<div class="river">'+river+'</div>':'<small>尚无弃牌</small>')+(sets?'<div class="sets"><small>副露 / 杠</small>'+sets+'</div>':'')+'</div>';
+}
+const key=v=>v.game+'/'+v.step+'/'+v.kind+'/'+v.kyoku+'/'+v.honba+'/'+v.wind;
+const storage='riichi.konten.v1';
+let answered={}, first={}, pos=0, stack=D.cards, save=true, linked=false;
+try{
+  const data=JSON.parse(localStorage.getItem(storage)||'{}');
+  if(data && typeof data==='object' && !Array.isArray(data)) answered=data;
+  const initial=JSON.parse(localStorage.getItem(storage+'.first')||'{}');
+  if(initial && typeof initial==='object' && !Array.isArray(initial)) first=initial;
+}catch{save=false;}
+function storeAnswers(){
+  if(save) try{
+    localStorage.setItem(storage,JSON.stringify(answered));
+    localStorage.setItem(storage+'.first',JSON.stringify(first));
+  }catch{save=false;}
+  $('saveState').textContent=save?'作答保存在此浏览器':'作答仅在本次打开期间保留';
+}
+function choices(v){
+  if(v.kind==='reach')return [37,45];
+  if(v.kind==='call')return v.ids.filter(i=>i>=38 && i<=41 || i===45);
+  return v.ids.filter(i=>i<37);
+}
+function action(v,id){
+  if(id===45)return v.kind==='reach'?'暂不立直':'跳过';
+  if(id===37)return '立直';
+  if(id===41)return '碰 '+label(v.tile);
+  if(id>=38&&id<=40){
+    const n=Number(norm(v.tile)[0])-(id-38);
+    return '吃 '+n+(n+1)+(n+2)+label(v.tile).slice(-1);
+  }
+  return '打 '+label(D.tiles[id]);
+}
+function actual(v) {
+  if(v.answer===37)return '立直，打 '+label(v.declaration);
+  if(v.kind==='reach')return (v.eff[D.tiles[v.answer]][0]===0?'默听，':'拆听，')+action(v,v.answer);
+  return action(v,v.answer);
+}
+function after(v,t){
+  const [s,n]=v.eff[t];
+  return shanten(s)+' · '+(s===0?'待牌':'进张')+'上限 '+n+' 张';
+}
+function drawInfo(v,pick){
+  if(!v.eff)return '';
+  const real=v.answer===37?v.declaration:D.tiles[v.answer];
+  const others=(v.audit?[v.audit.base,v.audit.style]:v.profiles||[]).map(i=>i===37?(v.audit?.declaration||v.demoDeclaration):D.tiles[i]).filter(Boolean);
+  const list=[...new Set([...(v.kind==='reach'?[]:[D.tiles[pick]]),real,...others])];
+  const html=list.map(t=>{
+    const [s,n,draws]=v.eff[t];
+    const content=draws.map(([u,k])=>'<span>'+tile(u)+'×'+k+'</span>').join('');
+    return '<strong>打'+label(t)+' · '+(s?'进张':'待牌')+'上限 '+n+' 张</strong><div class="drawList">'+(content||'没有可见范围内的有效牌')+'</div>';
+  }).join('');
+  return '<details class="drawInfo"><summary>展开有效牌与张数</summary>'+html+'<small>赤五并入普通五统计，未见张数包含其他人的暗牌。</small></details>';
+}
+function ticket(v,id) {
+  const t=D.tiles[id];
+  const safe=v.kind==='safe'?(v.safe.includes(norm(t))?' · 现物':' · 非现物'):'';
+  return action(v,id)+safe;
+}
+function ronInfo(v){
+  if(!v.ron?.length)return '';
+  const points=x=>x===null?'无役':digits(x);
+  const list=v.ron.map(({discard,blocked,scores})=>{
+    const head='<strong>打'+label(discard)+'</strong>';
+    if(blocked.length)return head+'<div class="gold">自弃振听 · 自己打过'+blocked.map(label).join('、')+'，此时所有待牌都不能荣和。</div>';
+    if(!scores.length)return head+'<small>待牌均已可见。</small>';
+    return head+'<div class="ronRows"><small>待牌上限</small><small>默听</small><small>立直</small>'+
+      scores.map(([t,n,d,r])=>'<span>'+label(t)+' × '+n+'</span><b>'+points(d)+'</b><b class="gold">'+points(r)+'</b>').join('')+'</div>';
+  }).join('');
+  return '<details class="audit" open><summary>同一听牌 · 普通荣和点数</summary><div class="ron">'+list+
+    '<small>按当前宝牌和赤五估算。未计本场、供托、里宝牌、一发和其他特殊役。无役时即使有宝牌也不能普通荣和。张数只扣可见牌。</small></div></details>';
+}
+function replayAudit(v){
+  if(!v.audit&&!v.profiles)return '';
+  const r=v.audit||{profiles:v.profiles,declaration:v.demoDeclaration};
+  function move(id){
+    if(v.kind==='reach'&&id===37&&r.declaration)return '立直，打 '+label(r.declaration);
+    if(v.kind==='reach'&&id!==37)return '不立直，'+action(v,id);
+    return v.kind==='safe'?ticket(v,id):action(v,id);
+  }
+  const line=(name,id,delta)=>'<div class="spread"><span>'+name+'</span><b>'+move(id)+'<br><small>'+sign(delta)+' 点</small></b></div>';
+  const profiles=r.profiles?'<details class="sequence" '+(v.profiles?'open':'')+'><summary>同一手牌，三位练习桌对手怎么选？</summary><div class="detailsPair">'+
+    r.profiles.map((id,i)=>'<div class="spread"><span>'+nameOf(people[i])+' 样本</span><b>'+move(id)+'</b></div>').join('')+
+    '<small>固定座位、可见牌和点数，只更换陪练的统计偏好。这里是模型选择。实战记录只来自出题样本本人。</small></div></details>':'';
+  if(!v.audit)return profiles;
+  return '<details class="audit" open><summary>同一局面的 '+r.repeats+' 次续打</summary><div class="detailsPair">'+line('原生 Mortal',r.base,r.delta[0])+line(r.contextual?'情境陪练':'基础陪练',r.style,r.delta[1])+
+    '<small>均为相对实战选择的平均得点差。保留当时四家手牌，重排还没发出的牌。只改变第一步，之后统一由原生模型续打。单题结果不能证明谁打错了。</small></div></details>'+profiles;
+}
+function patternHint(v){
+  if(v.kind==='discard')return '';
+  const [n,m]=D.totals[0][0].patterns[v.kind][v.group];
+  const others=D.totals[0].slice(1).map(person=>{
+    const [a,b]=person.patterns[v.kind][v.group];
+    return '<div class="spread"><span>'+nameOf(person.name)+'</span><b>'+a+' / '+b+'　'+pct(a,b)+'</b></div>';
+  }).join('');
+  return '<div class="context">在 2024 年样本中，'+opts[v.kind][v.group]+'时，'+n+' / '+m+' 次'+labels[v.kind]+'。每局每种条件只计首次。</div>'+
+    '<details class="sequence"><summary>三位玩家在这类局面下怎么选</summary><div class="detailsPair">'+others+'<small>按相同条件统计，牌形和点数仍有差别。样本少时比例容易波动。</small></div></details>';
+}
+const walking=()=>$('pack').value==='walk'&&D.episodes?.length>0;
+function compare(v,pick){
+  const discard=['safe','honor','discard'].includes(v.kind);
+  const row=(tone,title,move,caption)=>'<div><small>'+title+'</small><h2 class="'+tone+'">'+move+'</h2><small>'+caption+'</small></div>';
+  let result=row('mint','你的选择',discard?ticket(v,pick):action(v,pick),discard?after(v,D.tiles[pick]):'');
+  result+='<hr class="rule">'+row('gold',nameOf(v.who)+' 的实战选择',discard?ticket(v,v.answer):actual(v),
+    discard?after(v,D.tiles[v.answer]):v.kind==='reach'?after(v,v.answer===37?v.declaration:D.tiles[v.answer]):'');
+  const heading=walking()?(pos===stack.length-1?'本局结算':'走到下一次选择'):'看这局后续';
+  const later=v.later?'<details class="sequence" '+(walking()?'open':'')+'><summary>'+heading+'</summary><div class="continuation" tabindex="0" aria-label="后续出牌记录">'+v.later.log.map(([who,what])=>'<div class="moment '+(who==='自家'?'mine':'')+'"><b>'+esc(who)+'</b><span>'+esc(what)+'</span></div>').join('')+'<div class="moment outcome">'+esc(v.later.end)+'</div></div><small>这是实战原局。换一种打法，后续也可能变化。</small></details>':'';
+  return '<div class="summary">'+result+drawInfo(v,pick)+'</div>'+ronInfo(v)+replayAudit(v)+(walking()?later+patternHint(v):patternHint(v)+later);
+}
+function render(){
+  const origin=stack[pos], v=linked ? D.linked[origin.follow]:origin;
+  const actions=choices(v), pick=answered[key(v)], done=actions.includes(pick), discard=['safe','honor','discard'].includes(v.kind);
+  const walk=walking(),drawn=v.kind!=='call'&&!v.meldTurn;
+  const count=stack.filter(z=>choices(z).includes(answered[key(z)])).length;
+  $('theme').textContent=walk?'跟打一局 · 第 '+(pos+1)+' 步　/　'+(captions[v.kind]||(v.meldTurn?'鸣牌后弃牌':'摸牌后弃牌')):
+    (linked?'同局下一步 · ':v.audit?'进阶 · ':'')+captions[v.kind]+'   /   第 '+(pos+1)+' 题，共 '+stack.length+' 题';
+  $('question').textContent=topics[v.kind]||(v.meldTurn?'鸣牌后，你打哪张？':'这一巡，你打哪张？');
+  const title=v.kind==='call'?side(v,v.last)+'打出 '+label(v.tile):v.meldTurn?'刚刚鸣了 '+label(v.tile):'本巡摸到 '+label(v.tile);
+  const wall=Number.isInteger(v.left)?'<div class="muted">余 '+v.left+' 张 · 供托 '+v.sticks+' 根</div>':'';
+  const center='<div class="roundbox"><strong>'+round(v)+'</strong><div class="muted">'+v.honba+' 本场 · 自风'+wind(v,v.seat)+'</div>'+wall+'<div class="line"></div><div class="muted">宝牌指示牌</div><div class="tiles">'+v.dora.map(t=>tile(t)).join('')+'</div></div>';
+  const hand=[...v.tiles].sort((a,b)=>D.tiles.indexOf(norm(a))-D.tiles.indexOf(norm(b)));
+  if(drawn){
+    const j=hand.lastIndexOf(v.tile); if(j<0)throw Error('摸牌与手牌不一致');
+    hand.push(...hand.splice(j,1));
+  }
+  const pickIndex=hand.lastIndexOf(D.tiles[pick]), actualIndex=hand.lastIndexOf(v.answer===37?v.declaration:D.tiles[v.answer]);
+  const buttons=hand.map((t,i)=>{
+    const id=D.tiles.indexOf(t), can=actions.includes(id);
+    const cls=[i===hand.length-1&&drawn?'draw':'',discard&&!can?'dead':'',
+               done&&discard&&i===pickIndex?'picked':'',done&&i===actualIndex?'actual':''].join(' ');
+    return '<button aria-label="打'+label(t)+'" class="'+cls+'" data-pick="'+id+'" '+(!discard||done||!can?'disabled':'')+'>'+tile(t)+'</button>';
+  }).join('');
+  $('board').innerHTML='<div class="felt">'+[3,2,1].map(i=>rack(v,(v.seat+i)%4)).join('')+center+'</div>'+rack(v,v.seat,true)
+    +'<div class="handArea"><div class="spread"><strong>'+title+'</strong><small>'+shanten(v.depth)+' · '+(v.turn?'已摸 '+v.turn+' 次':'尚未摸牌')+'</small></div><div class="hand">'+buttons+'</div></div>'
+    +'<div class="legend">'+(done?(discard?'金色为实战打牌，绿色为你的选牌。':v.kind==='reach'?'金色为实战弃牌。':'亮框标出上一张弃牌。'):v.kind==='call'?'亮框标出上一张弃牌。':v.meldTurn?'鸣牌后没有摸牌，暗色的牌当前不能打。':'手牌按花色排列，摸牌放在最后。')+(v.marks?' 蓝底为摸切，白底为手切，红线标出立直宣言牌。':'')+' 已鸣走的牌只计入副露。</div>';
+  const input=discard?'<p>直接点选手牌中的一张，看看这位玩家怎么处理。</p>':'<div class="options">'+actions.map(i=>'<button data-pick="'+i+'">'+action(v,i)+'</button>').join('')+'</div>';
+  const note=v.kind==='call'?'吃碰还会受役种、门清价值和防守空间影响。':v.kind==='safe'?'非现物不等于必然放铳。现物判断只针对当前立直者。':'进张扣除了可见牌，未计入未知手牌、王牌、振听及役种限制。';
+  const nextLabel=pos===stack.length-1?(walk?'换下一局':'回到首题'):(walk?'下一步':'下一题');
+  const progress=walk?'本局已答 '+count+' 步':'已练 '+count+' / '+stack.length;
+  $('detail').innerHTML='<div class="spread"><span class="tag">'+(done?'已揭晓':'轮到你了')+'</span><small>'+progress+'</small></div>'+(walk?'':'<div class="progress"><div style="width:'+100*count/stack.length+'%"></div></div>')
+    +(walk&&!done?'<div class="context">'+(pos?'实战上一步是「'+actual(stack[pos-1])+'」。':'从本家第一次能做选择的地方开始。')+'每步沿实战原局继续，你的选择仅供对照。</div>':'')
+    +(linked?'<div class="context">沿用实战原局的「'+actual(origin)+'」，现在是下一次同类机会。这里展示原来的牌局进展。</div>':'')
+    +(done?compare(v,pick)+'<small>'+note+'</small>':'<div><h2>'+title+'</h2><p style="margin-top:8px">'+(tip[v.kind]||'结合现在的手牌和牌河，选一张要打的牌。')+'</p></div>'+input)
+    +(linked?'<button id="backToFirst">返回上一手</button>':done&&v.follow!==undefined?'<button id="follow">继续这局的下一次选择</button>':'')
+    +'<div class="foot">'+(done?'<small>'+dateLabel(v.game.slice(0,6))+' · '+esc(v.level)+' · '+video(v.source,'当日实况')+'</small><small style="overflow-wrap:anywhere">'+esc(v.game)+' · 局内事件 '+(v.step+1)+'</small>':'<small>先作选择，再查看实战记录。练习结果不会写入你的个人牌风档案。</small>')
+    +'<div class="navbtn"><button id="prev" '+(pos?'':'disabled')+'>'+(walk?'上一步':'上一题')+'</button><button id="next" class="primary" '+(walk&&!done?'disabled':'')+'>'+nextLabel+'</button></div>'
+    +(done?'<button id="again">重新作答</button>':'')+'</div>';
+  if(linked)$('backToFirst').onclick=()=>{linked=false;render()};
+  else if(done&&v.follow!==undefined)$('follow').onclick=()=>{linked=true;render()};
+  $('prev').onclick=()=>{linked=false;pos=Math.max(pos-1,0);render()};
+  $('next').onclick=()=>{
+    if(walk&&!done)return;
+    if(walk&&pos===stack.length-1){$('episode').value=String((Number($('episode').value)+1)%D.episodes.length);refilter();}
+    else{linked=false;pos=(pos+1)%stack.length;render();}
+    if(walk)window.scrollTo(0,0);
+  };
+  if(done)$('again').onclick=()=>{delete answered[key(v)];storeAnswers();render()};
+  document.querySelectorAll('[data-pick]:not([disabled])').forEach(b=>b.onclick=()=>{
+    const id=Number(b.dataset.pick);
+    if(!actions.includes(id)||done)return;
+    answered[key(v)]=id;
+    if(!actions.includes(first[key(v)])) first[key(v)]=id;
+    storeAnswers();render();personal();
+  });
+}
+function table(cols,rows) {
+  return '<div class="tableWrap"><table><thead><tr>'+cols.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function kpis(rows) {
+  return '<div class="kpis">'+rows.map(([heading,value,note])=>'<div class="panel"><small>'+heading+'</small><strong>'+value+'</strong><small>'+note+'</small></div>').join('')+'</div>';
+}
+function panel(heading,html) {
+  return '<div class="panel"><h2>'+heading+'</h2>'+html+'</div>';
+}
+function firstChoice(v,id) {
+  if(v.kind==='call')return id!==45;
+  if(v.kind==='reach')return id===37;
+  const t=D.tiles[id];
+  if(v.kind==='safe')return v.safe.includes(norm(t));
+  const roles=['5z','6z','7z',('ESWN'.indexOf(v.wind)+1)+'z',((v.seat-v.oya+4)%4+1)+'z'];
+  return !roles.includes(t)||v.tiles.filter(x=>x===t).length!==1;
+}
+function personal(){
+  const rows=[];
+  const unique=[...new Map([...D.cards,...(D.advanced||[]),...(D.core||[]),...(D.examples||[]),...(D.linked||[])].map(v=>[key(v),v])).values()];
+  for(const k of Object.keys(captions)){
+    const group=unique.filter(v=>v.kind===k&&choices(v).includes(first[key(v)]));
+    if(!group.length)continue;
+    const mine=group.filter(v=>firstChoice(v,first[key(v)])).length;
+    const actual=group.reduce((s,v)=>s+v.held,0);
+    rows.push([labels[k],group.length,mine+' 次 · '+pct(mine,group.length),actual+' 次 · '+pct(actual,group.length)]);
+  }
+  $('myChoices').innerHTML=panel('我第一次怎么选',rows.length?table(['选择类别','已答题数','你的首次作答','相同题目的实战选择'],rows)+'<small>基础题按不同选择均衡抽样，进阶题只看策略分歧。含同局续题共 '+unique.length+' 个不同局面，相同局面只计一次。重做不改首次作答，也不写入个人牌风档案。</small>':'<div class="explain">完成实战练习后，在这里查看你和实战玩家各自更常做的选择。只记录首次作答。</div>');
+}
+function patterns(){
+  const group=D.totals[Number($('year').value)], row=group[Number($('person').value)];
+  $('patterns').innerHTML=Object.keys(captions).map(k=>{
+    const bar=row.patterns[k].map(([n,m],i)=>'<div class="spread trow"><span>'+opts[k][i]+'</span><span>'+(m?n+' / '+m+'　':'')+'<b class="'+(i?'gold':'mint')+'">'+pct(n,m)+'</b></span></div><div class="track '+(i?'alt':'')+'"><span style="width:'+(m?100*n/m:0)+'%"></span></div>').join('');
+    const text={call:'手里已有副露后，下一次鸣牌不再损失门清。',reach:'不宣告立直还包括重新选听、暂时拆听。',safe:'只统计一家立直，同时有现物与非现物可选的摸牌回合。',honor:'孤张指手中仅有一张的场风、自风或三元牌。'}[k];
+    return panel(labels[k],bar+'<div class="explain">'+text+'</div>');
+  }).join('');
+  $('totals').innerHTML=table(['样本','场次','局数','副露率','立直率','和牌率','放铳率'],
+    group.map(r=>[r.name?nameOf(r.name):'合计',r.games,r.hands,...['open','reach','win','deal'].map(k=>pct(r[k],r.hands))]));
+  const counts=Object.keys(captions).map(k=>[labels[k],...row.opportunities[k].map(([a,b])=>b?a+' / '+b+'　'+pct(a,b):'暂无样本')]);
+  $('byOccurrence').innerHTML=panel('第一次能选，和后来再选',table(['选择','每局首次','同局后续','所有机会'],counts)+
+    '<p class="notes">每类选择每小局只取第一次，后续包括这一小局内所有再次出现的机会。第一次默听后还可能再选，已立直后没有下一次立直机会。这里跨条件合并，分母和上面的分组不同。</p>');
+  const prior={call:['第一次没鸣','第一次吃碰'],reach:['第一次没立直','第一次立直'],safe:['第一次打非现物','第一次打现物'],honor:['第一次打孤张役牌','第一次保留孤张役牌']};
+  const again=Object.keys(captions).flatMap(k=>row.transitions[k].flatMap(([n,y],i)=>n+y?[[captions[k],prior[k][i],n+y,labels[k],y+' 次 · '+pct(y,n+y)]]:[]));
+  $('againTable').innerHTML=panel('下一次，他们还会这么选吗？',table(['局面','第一次','有第二次机会的局数','第二次看什么','次数与比例'],again)+'<p class="notes">只看同一局里前两次同类机会，可能隔了几巡。第二次的牌形、打出的牌、手里的孤张都可能变化。宣告立直后没有再次立直的机会。</p>');
+}
+function research(){
+  const [a,b]=D.totals.map(g=>g[0]), total=a.hands+b.hands;
+  $('research').innerHTML='<div class="spread top"><div><div class="eyebrow">王座之间 / 公开实况</div><h1>同一种机会，他们怎么选？</h1></div></div>'
+    +kpis([['匹配实战',digits(D.records)+' 场','仅取实况账号所在座位'],['四麻局数',digits(total)+' 局','含连庄和延长局'],['可选机会',digits(D.counts[0]+D.counts[1]),'剔除 '+D.excluded+' 次响应不明'],['留出复核',b.games+' 场',digits(D.counts[1])+' 次决策未参与训练']])
+    +'<div class="spread top"><h2>不同局面下的选择比例</h2><div class="group"><select id="year" aria-label="年份"><option value="1">2026 · 复核</option><option value="0">2024 · 训练</option></select><select id="person" aria-label="样本">'+$('owner').innerHTML+'</select></div></div>'
+    +'<p class="notes">同一局内，每种条件只计第一次机会。例如先门清、后开门，可分属两组。各组的分母都是可选机会。小样本仅供看牌，不能代表所有魂天。</p>'
+    +'<div id="patterns" class="grid"></div><div id="myChoices" style="margin-bottom:16px"></div><div id="byOccurrence" style="margin-bottom:16px"></div><div id="againTable" style="margin-bottom:16px"></div>'
+    +panel('按整局统计','<div id="totals"></div><p class="notes">副露率只算吃、碰及明杠，和牌及放铳按局统计。多人荣和对放铳者只计一局。这里的分母是实际局数，与上面的机会数不同。</p>')
+    +'<details class="panel"><summary>来源与样本边界 · '+D.sessions.length+' 个账号日期组合</summary><p class="notes" style="margin-top:12px">使用 <a href="'+D.archive+'" target="_blank" rel="noopener noreferrer">公开 MJAI 档案</a>中的雀魂王座场。按牌谱编号日期、公开实况日期和昵称精确匹配。等级来自当日实况标题，档案不含逐座段位，无法逐场证明直播覆盖或核实操作者身份。其他同桌玩家不纳入魂天样本。2025 年文件的记录编号属于另一平台，已整批排除。链接仅在主动点击时打开。</p>'
+    +table(['实况账号','牌谱日期','标题段位','场次','公开来源'],D.sessions.map(([name,date,id,level,n])=>[nameOf(name),dateLabel(date),esc(level),n,video(id,'查看实况')]))+'</details>';
+  if(D.external?.length){
+    const outside=D.external.map((r,i)=>[nameOf(r.name),dateLabel(r.date),r.games+' 场 · '+r.hands+' 局',esc(r.level),video(r.source,'实况')+' · <a target="_blank" rel="noopener noreferrer" href="'+(i?'https://kinmaweb.jp/archives/165478':'https://note.com/getawonarashite')+'">身份资料</a>']);
+    const details=D.external.flatMap(r=>Object.keys(captions).map(k=>[nameOf(r.name),labels[k],...r.patterns[k].map(([n,m],i)=>opts[k][i]+'　'+n+' / '+m)]));
+    $('research').innerHTML+='<details class="panel"><summary>额外核对 · 未参与拟合的两个账号</summary>'+
+      '<p class="notes">另取两位公开账号在实况日期的对局。第二位只有以往达到魂天的公开报道，缺少当日段位证明。两人都不计入上面的主样本，少量观察只用于检查选择方向。</p>'+
+      table(['账号','日期','样本','级别证据','公开来源'],outside)+table(['账号','选择','条件一','条件二'],details)+'</details>';
+  }
+  $('year').onchange=patterns;$('person').onchange=patterns;patterns();
+}
+function proof(){
+  const t=D.trial,f=D.branches,t2=D.trial2,f2=D.branches2,c=D.contrasts,comparison=D.compare;
+  const interval=(lo,hi)=>'['+sign(lo)+', '+sign(hi)+']';
+  const block=(title,content)=>'<div class="study-panel">'+panel(title,content)+'</div>';
+  const who=['原生 Mortal','千羽样本陪练','鴨神样本陪练','マーク2 样本陪练','原生一席对三位陪练'];
+  let html='<div class="spread top"><div><div class="eyebrow">四麻半庄 / 离线对照</div><h1>换一种牌风，牌力会变吗？</h1></div></div>';
+  if(t){
+    const games=t.games+(t2?t2.games-c.repeated:0)+(D.repeat?.games||0), hands=t.hands+(t2?t2.hands-c.hands:0)+(D.repeat?.hands||0);
+    html+=kpis([['独立牌山',digits(t.seeds+(D.repeat?.seeds||0)),D.repeat?'首轮及新牌山复核':'每组轮换四座'],['对照场次',digits(games),t2?'重复原生对照只算一次':'每组 17 场，存在相关性'],['模拟总局数',digits(hands),'对照中的实际小局数'],['实战起点',f?digits(f.n):'待检验','每局每类第一次机会']]);
+  }
+  if(comparison){
+    const pick=Object.keys(captions).map(k=>{
+      const [n,...v]=comparison.choices[k];
+      return [labels[k],n,...v.map(a=>a+' 次　'+pct(a,n))];
+    });
+    html+=block('在同样的实战局面下，各自怎么选',table(['选择','机会','实战玩家','原生 Mortal','基础陪练','情境陪练'],pick)+
+      '<p class="notes">只统计每小局每一类首次出现且能还原的机会。基础陪练参考个人倾向，情境陪练还参考同类局面的实际取舍，在一个小局里保持连贯。两版都保留原生首选为主，只在比较接近时允许改选。</p>'+
+      '<p class="notes">上表比较选择次数。即使次数相同，也可能出现在不同的局面。2026 年样本未参与参数拟合，第二版在第一版复核后设计，属于探索性比较。</p>');
+  }
+  if(comparison?.profiles){
+    const data=Object.keys(captions).map(k=>[labels[k],...comparison.profiles[k]]);
+    const diffs=data.reduce((s,r)=>s+r[2],0);
+    html+=block('三位练习桌对手会在同一处做出不同选择吗？',
+      table(['选择','实战起点','出现分歧','千羽样本','鴨神样本','マーク2 样本'],data)+
+      '<p class="notes">固定手牌、位置、点数和可见牌。共 '+digits(f.n)+' 个局面，三位基础陪练在 '+diffs+' 处出现分歧。后三列是各陪练选择该动作的次数。这些差异只来自个人偏好，未统计真实玩家之间的差异。</p>'+
+      '<button id="toDuel">练习这 '+diffs+' 个分歧局面</button>');
+  }
+  if(t){
+    if(c?.pooled){
+      const names=['基础陪练 − 原生','情境陪练 − 原生','情境陪练 − 基础陪练'];
+      const rows=names.map((s,i)=>[s,sign(c.pooled[i]),interval(c.pooledBounds[0][i],c.pooledBounds[1][i])]);
+      html+=block('首轮对照 · 合并三种牌风，平均每小局差多少点',table(['同牌山对照','局均得点差','差值的 95% 区间'],rows)+
+        '<p class="notes">每版各 '+digits(t.seeds*12)+' 场单席替换，合计得失点除以实际小局数。重复的原生对照和三位陪练同桌的结果均未混入。以牌山为单位计算区间，区间包含零时还无法判断优劣。</p>');
+    }
+    if(D.repeat){
+      const entries=[t,D.repeat].map((run,i)=>[i?'新牌山复核':'首轮基础版',digits(run.singleHands),sign(run.single[0]),interval(run.singleBounds[0][0],run.singleBounds[1][0]),sign(run.single[1]*100,2),sign(run.single[2]*100,2)]);
+      html+=block('练习桌使用的基础版，换一批牌山还稳吗？',
+        table(['基础版对原生','单席替换小局','局均得点差','差值的 95% 区间','和牌率差 · 百分点','放铳率差 · 百分点'],entries)+
+        '<p class="notes">首轮去重后 '+digits(t.games+(t2?t2.games-c.repeated:0))+' 场。保持基础版参数不变，另做 '+digits(D.repeat.games)+' 场复核。新旧两批牌山没有重叠。每轮单席替换均占 '+digits(t.seeds*12)+' 场，按各自的牌山独立估算区间。</p>');
+    }
+    const scoreRows=(run,label)=>run.rates.flatMap((r,i)=>!i && run===t2 ? []:[[label,who[i],sign(r[0]),i?interval(run.bounds[0][i][0],run.bounds[1][i][0]):'基准',pct(r[1],1),pct(r[2],1)]]);
+    const extra=t2?scoreRows(t2,'情境'):[];
+    html+=block('轮换四个座位后，牌力有多大变化',table(['版本','被测座位','局均得失点','较原生差值的 95% 区间','和牌率','放铳率'],[...scoreRows(t,'基础'),...extra,...(D.repeat?scoreRows(D.repeat,'复核'):[])])+
+      '<p class="notes">每次只替换一席，其余三家用原生 Mortal。每版末行反过来，从唯一原生座位看结果。每组含 1 场全原生、12 场单席替换和 4 场混合桌。同牌山一起重采样 5,000 次。区间跨零时，无法确认输赢方向，也不足以证明等强。</p>');
+    const decisions=(run,name)=>run.styles.map((s,i)=>[name,who[i+1],digits(s.games),...Object.keys(captions).map(k=>pct(s[k+'_yes'],s[k])),(s.changes/s.games).toFixed(2)+' 次']);
+    html+=block('陪练的选择频率',table(['版本','单席替换','半庄数','吃碰','立直','打现物','留孤张役牌','每场改选'],[...decisions(t,'基础'),...(t2?decisions(t2,'情境'):[]),...(D.repeat?decisions(D.repeat,'复核'):[])])+
+      '<p class="notes">按模拟中每次可选机会统计，含同一局的重复机会。每场改选统计陪练相对原生更换了多少次首选。模拟局面和公开实况分布不同，两张表的频率不能直接相减。</p>');
+    if(c){
+      html+='<details class="panel"><summary>按相同的牌山直接比较两版陪练</summary>'+
+        table(['被测座位','情境减基础 · 局均得点','差值的 95% 区间'],who.slice(1).map((name,j)=>[name,sign(c.gain[j+1]),interval(c.bounds[0][j+1],c.bounds[1][j+1])]))+
+        '<p class="notes">每批各运行 '+digits(t.games)+' 场。'+digits(c.repeated)+' 场全原生对照的结算逐场一致，汇总只计一遍。不同座次与版本共享牌山，不能将所有场次视为独立样本。</p></details>';
+    }
+  }
+  if(f){
+    const diff=(o,i,name)=>[name,sign(o.gain[i]),interval(o.bounds[0][i],o.bounds[1][i])];
+    const rows=[diff(f,0,'原生 − 实战'),diff(f,1,'基础 − 实战'),diff(f,2,'基础 − 原生')];
+    if(f2)rows.push(diff(f2,1,'情境 − 实战'),diff(f2,2,'情境 − 原生'));
+    html+=block('只改实战中的第一个选择',table(['相同局面下的比较','每个选择点得分差','差值的 95% 区间'],rows)+
+      '<p class="notes">'+digits(f.games)+' 场留出对局，共 '+digits(f.audit.anchors)+' 个首次机会。排除 '+(f.audit.kan||0)+' 个此前已有杠的局面，其他排除 '+(f.audit.anchors-f.n-(f.audit.kan||0))+' 个。还原 '+digits(f.n)+' 个，基础陪练改选 '+f.changed+' 个'+(f2?'，情境陪练改选 '+f2.changed+' 个':'')+'。相同首步记零差异，需复核的局面各重排 '+f.repeats+' 次。固定四家当时手牌，模型只看各自可见信息。立直与宣言牌为一组，首步之后各家统一用原生模型续打。按原半庄重采样 10,000 次。</p>');
+  }
+  const studies=[['core','基础陪练',D.core,comparison?.core],['audit','情境陪练',D.advanced,comparison?.stress]].filter(z=>z[3]);
+  for(const [id,name,bank,r] of studies){
+    const suspect=bank[r.highest];
+    const shift=suspect.audit.delta[1]-suspect.audit.delta[0];
+    html+=block(name+' · 改选时的局面',
+      '<p class="notes">取自 '+r.games+' 场半庄的 '+r.n+' 个局面，每个重排 '+r.repeats+' 次。相对原生首选，每个改选局面平均 <b class="gold">'+sign(r.gain)+' 点</b>，95% 区间为 '+interval(...r.bounds)+'。这是只看改选时的差异，不能当作每局的实际收益。</p>'+
+      '<p class="notes">其中 '+r.positive+' 个局面平均变好，'+r.negative+' 个局面平均变差。中位数为 '+sign(r.median)+' 点。影响最大的单题是第 '+(r.highest+1)+' 题，'+round(suspect)+'，差值 '+sign(shift)+' 点。'+(r.without===null?'':'去掉这一题，其余局面平均差值仅为 '+sign(r.without,2)+' 点。')+'</p>'+
+      '<div class="questions"><button id="toAudit'+id+'">练习这 '+r.n+' 题</button><button id="toExample'+id+'">查看影响最大的一题</button></div>');
+  }
+  if(comparison?.overlap)html+='<p class="notes">有 '+comparison.overlap+' 题两版做了相同的改选。逐次重排结果一致，相同题目只记录一次首次作答。</p>';
+  const ci=(k,i)=>'['+sign(D.lossBounds[k][i],5)+', '+sign(D.lossBounds[k][i+1],5)+']';
+  html+=block('局面和个人牌风，哪一项能帮上忙？',table(['预测目标','复核机会','只用模型分差','分差和局面','再加个人偏好'],
+    Object.keys(captions).map(k=>[captions[k],digits(D.calibration[k][0]),...D.calibration[k].slice(1).map(x=>x.toFixed(5))]))+
+    '<p class="notes">预测概率与实际选择的均方误差（Brier 分数）越小越准。三组均在相同的 2024 年样本上独立拟合，均有截距。2026 年每个可选回合计一次，含重复机会。下表单独检验增加个人信息的效果。</p>'+
+    table(['预测目标','半庄数','完整模型减只用分差 · 95% 区间','完整模型减分差和局面 · 95% 区间'],
+      Object.keys(captions).map(k=>[captions[k],D.lossBounds[k][0],ci(k,1),ci(k,3)]))+
+    '<p class="notes">按半庄重采样 10,000 次，区间全部小于零才有较明确的改善。取样只覆盖三位玩家，区间未校正多项比较，无法由此推断所有魂天的偏好。</p>');
+  if(D.sensitivity?.length){
+    const rows=Object.keys(captions).flatMap(k=>D.sensitivity.map(s=>{
+      const [n,lo,hi,left,right]=s.bounds[k];
+      const interval=(l,r)=>'['+sign(l,5)+', '+sign(r,5)+']';
+      return [captions[k],s.excluded?'不计 '+nameOf(s.excluded):'仅每局首次',n,s.loss[k][0],interval(lo,hi),interval(left,right)];
+    }));
+    html+='<details class="panel"><summary>如果只看每局首次，或去掉其中一位玩家呢？</summary>'+
+      '<p class="notes">仅改变复核样本，保留训练参数。立直在全部机会中有改善迹象，但去掉样本最多的千羽黒乃后区间跨零。由此无法断言能预测其他玩家的个人风格。</p>'+
+      table(['选择','复核范围','半庄','机会','完整减分差 · 95% 区间','完整减局面 · 95% 区间'],rows)+'</details>';
+  }
+  html+='<p class="notes" style="margin:16px 0">以上模拟只检验离线陪练。对手构成、规则和局面都有限，无法据此认证真实段位。练习不使用任何平台的牌谱评分。</p>';
+  $('proof').innerHTML=html;
+  const launch=(id,index=null)=>{
+    $('pack').value=id;$('kind').value='all';$('owner').value='0';refilter();
+    if(index!==null){pos=index;render();}
+    document.querySelector('[data-nav=training]').click();window.scrollTo(0,0);
+  };
+  if(comparison?.profiles)$('toDuel').onclick=()=>launch('duel');
+  for(const [id,,,r] of studies){
+    $('toAudit'+id).onclick=()=>launch(id);
+    $('toExample'+id).onclick=()=>launch(id,r.highest);
+  }
+}
+function refilter(){
+  linked=false;
+  const walk=walking();
+  $('kind').hidden=$('owner').hidden=walk;
+  $('episode').hidden=!walk;
+  $('shuffle').textContent=walk?'换一局':'换一题';
+  if(walk){
+    stack=D.episodes[Number($('episode').value)||0];
+    pos=Math.max(0,stack.findIndex(z=>!choices(z).includes(answered[key(z)])));
+    $('shuffle').disabled=D.episodes.length<2;
+    render();
+    return;
+  }
+  const selected=$('pack').value;
+  const bank={core:D.core,audit:D.advanced,duel:D.examples}[selected];
+  const pack=bank?.length?bank:D.cards;
+  stack=pack.filter(c=>($('kind').value==='all'||c.kind===$('kind').value)&&($('owner').value==='0'||c.who===people[Number($('owner').value)-1]));
+  if(!stack.length){
+    pos=0;
+    $('shuffle').disabled=true;
+    $('theme').textContent='当前题库 · 0 题';
+    $('question').textContent='这组筛选还没有实战题';
+    const person=people[Number($('owner').value)-1];
+    const kind=$('kind').value;
+    $('board').innerHTML='<div class="roundbox"><strong>'+(person?nameOf(person):'全部样本')+' · '+(captions[kind]||'全部主题')+'</strong></div>';
+    $('detail').innerHTML='<h2>换个样本或主题试试</h2><p>这里只收录已核对的局面。当前题库没有符合条件的记录。</p><button class="primary" id="clearFilters">查看本题库全部题目</button>';
+    $('clearFilters').onclick=()=>{$('kind').value='all';$('owner').value='0';refilter();};
+    return;
+  }
+  pos=Math.max(0,stack.findIndex(z=>!choices(z).includes(answered[key(z)])));
+  $('shuffle').disabled=stack.length<2;
+  render();
+}
+$('owner').innerHTML='<option value="0">全部样本</option>'+people.map((n,i)=>'<option value="'+(i+1)+'">'+nameOf(n)+'</option>').join('');
+$('corePack').hidden=!D.core?.length;
+$('auditPack').hidden=!D.advanced?.length;
+$('walkPack').hidden=!D.episodes?.length;
+$('duelPack').hidden=!D.examples?.length;
+$('pack').hidden=$('corePack').hidden&&$('auditPack').hidden&&$('walkPack').hidden&&$('duelPack').hidden;
+$('episode').innerHTML=(D.episodes||[]).map(([v],i)=>'<option value="'+i+'">'+(i+1)+' · '+nameOf(v.who)+' · '+round(v)+'</option>').join('');
+$('episode').onchange=refilter;
+$('pack').onchange=refilter;
+$('kind').onchange=refilter;
+$('owner').onchange=refilter;
+$('shuffle').onclick=()=>{
+  if(walking()){
+    const i=Number($('episode').value);
+    const others=D.episodes.map((_,j)=>j).filter(j=>j!==i);
+    const untried=others.filter(j=>D.episodes[j].some(v=>!choices(v).includes(answered[key(v)])));
+    const pool=untried.length?untried:others;
+    $('episode').value=String(pool[Math.floor(Math.random()*pool.length)]);
+    refilter();return;
+  }
+  const untried=stack.filter(c=>c!==stack[pos]&&!choices(c).includes(answered[key(c)]));
+  const batch=untried.length?untried:stack.filter(c=>c!==stack[pos]);
+  if(batch.length){linked=false;pos=stack.indexOf(batch[Math.floor(Math.random()*batch.length)]);render();}
+};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  for(const key of ['training','research','proof'])$(key).hidden=b.dataset.nav!==key;
+  document.querySelectorAll('nav button').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
+});
+storeAnswers();refilter();research();personal();proof();
+</script>
+</body>
+</html>

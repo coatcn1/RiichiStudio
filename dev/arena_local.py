@@ -104,6 +104,8 @@ class Board:
 
     def prepare(self,work,jobs):
         self.moves={}
+        self.style_base={}
+        self.home_choice={}
         for i,o in self.obs.items():
             for text in o.new_events():
                 e=json.loads(text)
@@ -140,6 +142,47 @@ class Board:
                      sum(t in (16,52,88) for t in p[0].consume_tiles)),reverse=True)
         first=ranking[0][0]
         metrics['moves']+=1
+        if self.n==4 and name in ('home4','omit4_call','omit4_reach','omit4_safe','omit4_honor',
+                                  'omit4_enter','omit4_skip'):
+            from konten_practice import own_order
+            # 自家四麻半庄与桌面默认动态攻守走同一套决策。非弃牌也要比较立直和吃碰。
+            if i not in self.style_base:
+                self.style_base[i]=order(o,self.env.kita_tiles,self.events[i],8,ranking,'lead')
+            planned=self.style_base[i][0]
+            # 同一步只计算一次完整自家选择。逐项对照仅在命中被取消的类别时恢复到攻守策略。
+            if i not in self.home_choice:
+                delta=Counter()
+                picked=own_order(self.states[i],self.events[i],ranking,planned,delta)
+                self.home_choice[i]=picked,delta
+            result,delta=self.home_choice[i]
+            cancel=name.startswith('omit4_') and bool(delta[name[6:]+'_changes'])
+            if name in ('omit4_enter','omit4_skip') and delta['call_changes']:
+                # 两条试验分支各撤掉一个方向。按该分支自身的轨迹计数，分叉后不再与原桌逐手对应。
+                saved,chosen=planned[0][0].action_type,result[0][0].action_type
+                if (saved==Act.Pass)==(chosen==Act.Pass):
+                    raise ValueError('吃碰改选的两个方向未能区分')
+                cancel=(saved==Act.Pass)==(name=='omit4_enter')
+                move=chosen if saved==Act.Pass else saved
+                if move not in (Act.Chi,Act.Pon):
+                    raise ValueError('吃碰分支出现其他操作')
+                if cancel:
+                    metrics['withheldPon' if move==Act.Pon else 'withheldChi']+=1
+            if cancel:
+                metrics['withheld']+=1
+                result=planned
+            else:
+                metrics.update(delta)
+            metrics['change']+=int(first!=result[0][0])
+            self.moves[i]=result[0][0]
+            return
+        if name in ('study0','study1','study2','case0','case1','case2') and self.n==4:
+            from konten_practice import SEATS,reordered
+            # 只在离线轮换实验中替换指定座位，其余三席和基线共用同一份原生排序。
+            ranking=reordered(self.states[i],self.events[i],ranking,SEATS[int(name[-1])],metrics,
+                              contextual=name.startswith('case'))
+            metrics['change']+=int(first!=ranking[0][0])
+            self.moves[i]=ranking[0][0]
+            return
         if self.skip_inert and name in ('goal','guard','final','pace') and self.n==4:
             # 没有末两局的顺位调整，也没有立直或至少两副露时，四麻规则层不会改选。
             endgame=name!='guard' and o.round_wind*4+o.oya>=6
@@ -148,11 +191,22 @@ class Board:
                 self.moves[i]=first
                 return
         trace={}
-        if name in ('route','routewide','adapt','lead','dora') and (first.action_type!=Act.Discard or len(ranking)==1):
+        experiment=name in ('value4','cover4','personal4','rank4','blend4','place4')
+        if (experiment or name in ('route','routewide','adapt','lead','dora')) and (first.action_type!=Act.Discard or len(ranking)==1):
             self.moves[i]=first
             return
         if name!='raw':
-            ranking,d,_=order(o,self.env.kita_tiles,self.events[i],2*self.n,ranking,name,trace=trace)
+            if experiment:
+                from offline_four_styles import select
+                # 仅在同一模拟桌、同一决策、同一座位内复用基线；分叉后 prepare 会清空。
+                if i not in self.style_base:
+                    self.style_base[i]=order(o,self.env.kita_tiles,self.events[i],8,ranking,'lead')
+                baseline,d,_=self.style_base[i]
+                ranking=select(name,o,self.events[i],baseline,d,first,metrics)
+            else:
+                ranking,d,_=order(o,self.env.kita_tiles,self.events[i],2*self.n,ranking,name,trace=trace)
+                if name=='lead':
+                    self.style_base[i]=(ranking,d,'')
             if info:=trace.get('提前切宝牌'):
                 metrics['earlyDora']+=1
                 metrics['outsGain']+=info['新进张']-info['原进张']
