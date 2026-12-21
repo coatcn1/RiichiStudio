@@ -287,6 +287,8 @@ class RoundLog:
                      依据='按合法动作分数排序，唯一动作不打分。最终建议含所选牌风及攻守调整。')
             if getattr(table,'round_plan',None):
                 row['本局目标']=table.round_plan
+            if getattr(table,'study_action',None):
+                row['自家基础牌风']=table.study_action
             if game.players==3:
                 row['拔北']={s:len(env.kita_tiles[i]) for i,s in enumerate(sides)}
             self._send(key,'练习',row)

@@ -87,6 +87,7 @@ class Board(QWidget):
         self.game=None
         self.targets=[]
         self.manual=True
+        self.show_hint=True
         self.defense=None
         self.dynamic=False
         self.hover=None
@@ -310,7 +311,7 @@ class Board(QWidget):
         if self.defense:
             line=getattr(self,'match_note','') or self.defense.line(self.dynamic)
             text(p,30,137,206,28,line.split(' · ')[0],17,'#ffdf9b',True)
-        best=acts[0][0] if acts else None
+        best=acts[0][0] if acts and self.show_hint else None
         self.targets=[]
         hand=sorted(e.hands[0])
         drawn=e.drawn_tile if e.current_player==0 else None

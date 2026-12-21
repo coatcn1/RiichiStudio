@@ -20,6 +20,8 @@ def explain(o,kita,events,defense,original,chosen,trace=None):
         title,reason='和牌优先','已有和牌机会'
     elif defense.locked:
         title,reason='已立直','按当前合法动作处理'
+    elif (trace or {}).get('基础牌风'):
+        title,reason='基础牌风',trace['基础牌风']+'取舍'
     elif lead:
         title='末局保一'
         reason=lead['判定'] if trace['override'] else '优先防反超，兼顾和牌速度'

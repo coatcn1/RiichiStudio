@@ -32,6 +32,25 @@ def score(w,x):
     return sum(a*b for a,b in zip(w,x))
 
 
+def read_counts(item):
+    n,stats=item['samples'],item['stats']
+    if (type(n)!=int or n<0 or not isinstance(stats,dict)
+        or any(k not in NAMES or not isinstance(v,list) or len(v)!=2
+               or any(type(x)!=int for x in v) or not 0<=v[0]<=v[1] for k,v in stats.items())):
+        raise ValueError()
+    return n,stats
+
+
+def read_model(item):
+    n,stats=read_counts(item)
+    w,s,ranked=item['weights'],item['secondary'],item['ranked']
+    if (type(s)!=int or type(ranked)!=int or not 0<=s<=ranked<=n
+            or not isinstance(w,list) or len(w)!=len(TRAITS)
+            or not all(type(v) in (int,float) and abs(v)<=3 for v in w)):
+        raise ValueError()
+    return n,w,s,ranked,stats
+
+
 class Profile:
     def __init__(self,path):
         self.path=Path(path)
@@ -44,29 +63,46 @@ class Profile:
         self.ranked=0
         self.stats={}
         self.imported=[]
+        self.assisted={'samples':0,'stats':{}}
+        self.replay={'samples':0,'stats':{}}
+        self.legacy=None
         self.weights=[0.0]*len(TRAITS)
         self.error=''
 
     def _read(self):
         try:
             item=json.loads(self.path.read_text(encoding='utf8'))
-            n,w,s=item['samples'],item['weights'],item['secondary']
-            if (item['version'] not in (1,2) or type(n)!=int or n<0 or type(s)!=int or not 0<=s<=n
-                    or not isinstance(w,list) or len(w)!=len(TRAITS)
-                    or not all(type(v) in (int,float) and abs(v)<=3 for v in w)):
+            version=item['version']
+            if type(version)!=int or version not in (1,2,3):
                 raise ValueError()
-            ranked,stats,imported=(item['ranked'],item['stats'],item['imported']) if item['version']==2 else (n,{},[])
-            if (type(ranked)!=int or not s<=ranked<=n or not isinstance(stats,dict)
-                or any(k not in NAMES or not isinstance(v,list) or len(v)!=2
-                       or any(type(x)!=int for x in v) or not 0<=v[0]<=v[1] for k,v in stats.items())
-                or not isinstance(imported,list) or any(not isinstance(x,str) or len(x)!=64 for x in imported)):
+            if version==1:
+                item.update(ranked=item['samples'],stats={},imported=[])
+            imported=item['imported']
+            if not isinstance(imported,list) or any(not isinstance(x,str) or len(x)!=64 for x in imported):
                 raise ValueError()
-            self.count,self.weights,self.secondary=n,w,s
-            self.ranked,self.stats,self.imported=ranked,stats,imported
+            # 旧权重已混合练习与牌谱，无法逐手逆推。读取时隔离，首次保存时一起原子写回。
+            if version<3:
+                read_model(item)
+                self.legacy={k:item[k] for k in ('samples','weights','secondary','ranked','stats')}
+            else:
+                read_counts(item['assisted'])
+                read_counts(item['replay'])
+                if item['legacy'] is not None:
+                    read_model(item['legacy'])
+                self.count,self.weights,self.secondary,self.ranked,self.stats=read_model(item['independent'])
+                self.assisted,self.replay,self.legacy=item['assisted'],item['replay'],item['legacy']
+            self.imported=imported
         except FileNotFoundError:
             pass
-        except (OSError,KeyError,ValueError,TypeError,OverflowError):
+        except (OSError,KeyError,ValueError,TypeError,OverflowError,RecursionError):
             self.error='偏好文件异常，请先清空'
+
+    def sources(self):
+        return ((self.count,self.stats),read_counts(self.assisted),read_counts(self.replay),
+                read_counts(self.legacy) if self.legacy else (0,{}))
+
+    def has_records(self):
+        return bool(self.error or self.imported or any(n or stats for n,stats in self.sources()))
 
     def clear(self):
         empty=deepcopy(self)
@@ -80,29 +116,44 @@ class Profile:
         try:
             with NamedTemporaryFile('w',dir=self.path.parent,delete=False,encoding='utf8') as f:
                 tmp=Path(f.name)
-                json.dump(dict(version=2,samples=p.count,weights=p.weights,secondary=p.secondary,
-                               ranked=p.ranked,stats=p.stats,imported=p.imported),f)
+                model=dict(samples=p.count,weights=p.weights,secondary=p.secondary,ranked=p.ranked,stats=p.stats)
+                json.dump(dict(version=3,independent=model,assisted=p.assisted,replay=p.replay,
+                               legacy=p.legacy,imported=p.imported),f)
             os.replace(tmp,self.path)
         finally:
             if tmp:
                 tmp.unlink(missing_ok=True)
         self.__dict__.update(vars(p))
 
-    def learn(self,sample):
-        return self.add([Decision(sample)]) if sample else False
+    def learn(self,sample,*,source=None):
+        return self.add([Decision(sample)],source=source) if sample else False
 
-    def add(self,decisions,digest=None):
+    def add(self,decisions,digest=None,*,source=None):
         if self.error or digest in self.imported:
             return False
+        if digest is not None:
+            if not isinstance(digest,str) or len(digest)!=64:
+                raise ValueError('牌谱摘要无效')
+            source='replay'
+        elif source not in ('independent','assisted'):
+            return False
         other=deepcopy(self)
+        bucket=None if source=='independent' else getattr(other,source)
+        stats=other.stats if bucket is None else bucket['stats']
+        changed=False
         for d in decisions:
             if d.sample:
-                other._discard(d.sample)
+                if bucket is None:
+                    other._discard(d.sample)
+                else:
+                    bucket['samples']+=1
+                changed=True
             for k,accepted in d.events.items():
-                values=other.stats.setdefault(k,[0,0])
+                changed=True
+                values=stats.setdefault(k,[0,0])
                 values[0]+=int(accepted)
                 values[1]+=1
-        if other.count==self.count and other.stats==self.stats:
+        if not changed:
             return False
         if digest:
             other.imported.append(digest)
@@ -128,7 +179,7 @@ class Profile:
         if self.error:
             return self.error
         if self.count<5:
-            return f'已学 {self.count} 次 · 满 5 次启用偏好'
+            return f'自主弃牌 {self.count} 次 · 满 5 次启用弃牌偏好'
         i=max(range(len(TRAITS)),key=lambda j:abs(self.weights[j]))
         positive=self.weights[i]>0
         if i in (0,4):

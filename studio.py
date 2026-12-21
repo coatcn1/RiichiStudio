@@ -13,7 +13,7 @@ from studio_ui import Check,Choice
 from PySide6.QtWidgets import (QApplication,QWidget,QFrame,QLabel,QPushButton,
     QVBoxLayout,QHBoxLayout,QFileDialog,QDialog,QMessageBox,QStackedWidget,QLineEdit,QSizePolicy)
 from PIL.ImageQt import ImageQt
-from engine import ROOT,Game,Act,describe,unique,label,from_mjai,ACTIONS
+from engine import ROOT,Game,Act,describe,unique,label,from_mjai,ACTIONS,visible
 from board import Board
 from live_window import Live
 from analysis_board import scan,parse,efficiency,table_marks,confirmed_marks,suggest_kita
@@ -61,6 +61,21 @@ def panel(parent,width):
     lay.setSpacing(8)
     return lay
 
+BLIND_PRACTICE=4
+OWN_STUDY=5
+MIXED_OPPONENTS=4
+STUDY_OPPONENTS=5
+STUDY_REPORT=ROOT/'dev'/'konten-lab.html'
+HOME_REPORT=ROOT/'dev'/'konten-home.html'
+
+
+def practice_source(game,mode):
+    # 同一步先看过提示再切到自主练习，仍归入有提示。读档后的首个选择也保守处理。
+    if mode==BLIND_PRACTICE and getattr(game,'hint_step',None)!=len(game.history):
+        return 'independent'
+    return 'assisted'
+
+
 class Practice(QWidget):
     def __init__(self):
         super().__init__()
@@ -75,8 +90,9 @@ class Practice(QWidget):
         outer.setContentsMargins(0,0,0,0)
         outer.setSpacing(14)
         self.length=combo(['四麻 · 一局','四麻 · 东风场','四麻 · 半庄','三麻 · 一局','三麻 · 东风场','三麻 · 半庄'])
-        self.mode=combo(['手动打牌 · AI 标注','AI 自动对局','AI 自动 · 我的风格','AI 自动 · 孤张宝牌'])
-        self.mode.setToolTip('只影响练习桌自家。个人风格按动作分别累计 5 次后生效。\n孤张宝牌为实验策略，需新开四麻半庄并开启动态攻守。')
+        self.mode=combo(['手动打牌 · AI 标注','AI 自动对局','AI 自动 · 我的风格','AI 自动 · 孤张宝牌',
+                         '自主练习 · 无提示','AI 自动 · 基础牌风'])
+        self.mode.setToolTip('只影响本地牌桌的自家座位。个人风格按动作分别累计 5 次后生效。\n四麻基础牌风参考三位牌手各自的实战统计，只在候选分数接近时参与选择。\n孤张宝牌为实验策略，需新开四麻半庄并开启动态攻守。')
         self.pause=button('暂停',self.toggle)
         self.new_btn=button('新开一局',self.new,True)
         toolbar,actions=card(8,12)
@@ -90,7 +106,7 @@ class Practice(QWidget):
         self.profiles={n:Profile(base/f'practice-{n}.json') for n in (3,4)}
         self.learn=Check('学习我的手动打法')
         self.learn.setChecked(True)
-        self.learn.setToolTip('默认开启。记录练习桌手动弃牌、吃碰杠、立直及放弃机会，自动动作和读档历史不计。历史牌谱请在「牌风档案」导入。')
+        self.learn.setToolTip('只有「自主练习 · 无提示」训练个人风格。有提示的手动选择只作单独统计。自动选择和读档历史不计。')
         self.learned=txt('','muted')
         self.dynamic=Check('动态攻守')
         self.dynamic.setChecked(True)
@@ -125,11 +141,22 @@ class Practice(QWidget):
         side.addWidget(self.dynamic)
         side.addLayout(row(self.learned,self.reset_style))
         self.recent=txt('','muted')
-        self.level=combo(['标准 · 首选动作','轻松 · 10% 次选弃牌','入门 · 25% 次选弃牌','自家 · 按练习次选率'])
-        self.level.setToolTip('次选指第 2、3 种候选弃牌，不一定是失误。按练习次选率只影响自家自动弃牌，满 5 次样本后生效。')
+        self.level=combo(['标准 · 首选动作','轻松 · 10% 次选弃牌','入门 · 25% 次选弃牌','自家 · 按练习次选率',
+                          '四麻 · 混合牌风陪练','四麻 · 实战牌风陪练'])
+        self.level.setToolTip('次选指第 2、3 种候选弃牌。按练习次选率只影响自家自动弃牌，满 5 次自主弃牌后生效。\n两种四麻陪练只改变电脑对手，三麻使用标准难度。\n实战牌风参考公开魂天样本，仅影响部分接近的选择，未认证段位。')
+        self.opponents=txt('','muted')
+        self.opponents.setWordWrap(True)
+        self.level.currentIndexChanged.connect(self.show_opponents)
         side.addWidget(separator())
         side.addWidget(txt('电脑难度','muted'))
         side.addWidget(self.level)
+        side.addWidget(self.opponents)
+        self.study_btn=button('魂天实战题与研究报告',self.open_study)
+        self.study_btn.setVisible(STUDY_REPORT.is_file())
+        self.home_btn=button('自家四麻 · 牌力验证报告',lambda:self.open_study(HOME_REPORT))
+        self.home_btn.setVisible(HOME_REPORT.is_file())
+        side.addWidget(self.home_btn)
+        side.addWidget(self.study_btn)
         side.addWidget(txt('思考 1–5 秒 · 摸切较快，换牌和鸣牌较慢','muted'))
         self.note=txt('四人日麻   /   Mortal-S42   /   本地推理','muted')
         side.addWidget(self.note)
@@ -140,15 +167,33 @@ class Practice(QWidget):
         self.mode.currentIndexChanged.connect(self.update_state)
         self.new()
 
+    def show_opponents(self):
+        level=self.level.currentIndex()
+        self.opponents.setVisible(level in (MIXED_OPPONENTS,STUDY_OPPONENTS))
+        if self.game.players!=4:
+            self.opponents.setText('此陪练仅限四麻，当前三麻使用标准难度')
+        elif level==STUDY_OPPONENTS:
+            self.opponents.setText('参考公开实战样本，仅影响电脑对手。\n下家 千羽黒乃  ·  对家 鴨神にゅう  ·  上家 マーク2')
+        else:
+            self.opponents.setText('下家偏打点 · 对家领先时守位 · 上家均衡')
+
+    def open_study(self,report=None):
+        report=report or STUDY_REPORT
+        if not report.is_file() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(report))):
+            QMessageBox.warning(self,'无法打开报告','请检查本地研究报告和默认浏览器。')
+
     def preferences(self):
         self.timer.stop()
+        self.study_btn.setVisible(STUDY_REPORT.is_file())
+        self.home_btn.setVisible(HOME_REPORT.is_file())
+        self.show_opponents()
         self.options.exec()
         self.update_state()
 
     def clear_style(self):
         self.timer.stop()
         profile=self.profiles[self.game.players]
-        if QMessageBox.question(self,'清空偏好',f'清空{mode_name(self.game.players)}的练习偏好和牌谱学习记录？另一种人数的记录会保留。',
+        if QMessageBox.question(self,'清空偏好',f'清空{mode_name(self.game.players)}的全部练习、导入及旧版记录？另一种人数的记录会保留。',
                                 QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes:
             try:
                 profile.clear()
@@ -159,6 +204,8 @@ class Practice(QWidget):
     def new(self):
         self.timer.stop()
         self.log_id=uuid4().hex
+        self.study_played=0
+        self.study_changes=[]
         self.game=Game(mode=self.length.currentIndex())
         self.paused=False
         self.update_state()
@@ -183,7 +230,10 @@ class Practice(QWidget):
         try:
             if path:
                 self.game=Game.load(path)
+                self.game.hint_step=len(self.game.history)
                 self.log_id=uuid4().hex
+                self.study_played=0
+                self.study_changes=[]
                 self.length.setCurrentIndex(self.game.mode)
                 self.paused=True
         except Exception as ex:
@@ -194,24 +244,42 @@ class Practice(QWidget):
         g=self.game
         if self.busy or self.paused or g.env.done() or not self.isVisible():
             return
-        human=self.mode.currentIndex()==0 and 0 in g.obs
+        mode=self.mode.currentIndex()
+        human=mode in (0,BLIND_PRACTICE) and 0 in g.obs
         if (manual is not None)!=human:
             return
         self.timer.stop()
         self.busy=True
         try:
             sample=manual_decision(g.obs[0],manual,g.choices[0]) if human and self.learn.isChecked() else None
+            source=practice_source(g,mode) if sample else None
             level=self.level.currentIndex()
-            own_rate=self.profiles[g.players].rate() if level==3 else None
+            own_rate=self.profiles[g.players].rate() if level==3 and mode!=OWN_STUDY else None
+            if mode==OWN_STUDY:
+                # 自家牌风的预览和执行必须相同，其他座位仍遵循电脑难度。
+                own_rate=0
             if self.dynamic.isChecked() and self.board.defense and self.board.defense.stage:
                 own_rate=0
             key=self.journal.practice(self) if self.journal else None
-            action=g.play(manual,[0,.10,.25,0][level],own_casual=own_rate)
+            if level==MIXED_OPPONENTS:
+                from offline_four_styles import sparring
+                sparring(g)
+            elif level==STUDY_OPPONENTS:
+                from konten_practice import sparring
+                sparring(g)
+            study=self.study_action if mode==OWN_STUDY else None
+            action=g.play(manual,{1:.10,2:.25}.get(level,0),own_casual=own_rate)
+            # 切模式、暂停或反复重画都不会累加。被其他家截走的吃碰只表示我方提交过这个选择。
+            if action is not None and study and '最终' in study:
+                self.study_played+=1
+                if study['改选']:
+                    self.study_changes.append(
+                        f"第 {len(g.history)} 步 · {study['类别']} · {study['原生']} → {describe(action).strip()}")
             if self.journal:
                 self.journal.played(key,g,action)
             if sample:
                 try:
-                    self.profiles[g.players].add([sample])
+                    self.profiles[g.players].add([sample],source=source)
                 except OSError:
                     self.learn.setChecked(False)
                     QMessageBox.warning(self,'偏好保存失败','本次动作已完成，学习已关闭。请检查应用数据目录是否可写。')
@@ -225,7 +293,9 @@ class Practice(QWidget):
     def update_state(self):
         self.timer.stop()
         g=self.game
-        human=self.mode.currentIndex()==0 and 0 in g.obs
+        blind=self.mode.currentIndex()==BLIND_PRACTICE
+        human=(self.mode.currentIndex()==0 or blind) and 0 in g.obs
+        self.board.show_hint=not blind
         profile=self.profiles[g.players]
         personal=self.mode.currentIndex()==2
         g.personalize(profile if personal else None)
@@ -240,12 +310,17 @@ class Practice(QWidget):
             if not allow_dora and self.mode.currentIndex()==3:
                 self.mode.setCurrentIndex(1)
             self.mode.model().item(3).setEnabled(allow_dora)
+            if g.players!=4 and self.mode.currentIndex()==OWN_STUDY:
+                self.mode.setCurrentIndex(1)
+            self.mode.model().item(OWN_STUDY).setEnabled(g.players==4)
+        own_study=self.mode.currentIndex()==OWN_STUDY
+        self.study_action=None
         self.board.defense=None
         self.board.match_note=''
         self.round_plan=None
         self.tip.setToolTip('')
         strategy=''
-        if whole and not g.env.done() and 0 in g.choices:
+        if not blind and whole and not g.env.done() and 0 in g.choices:
             from practice_match import order
             original=g.choices[0]
             trace={}
@@ -254,18 +329,12 @@ class Practice(QWidget):
             variant='final' if personal else None
             if allow_dora and self.mode.currentIndex()==3:
                 variant='dora'
+            events=[visible(e,0) for e in g.log[start:]] if own_study else g.log[start:]
             g.choices[0],self.board.defense,strategy=order(g.obs[0],g.env.kita_tiles,
-                g.log[start:],practice_table(g).length,g.choices[0],variant=variant,show=True,
+                events,practice_table(g).length,g.choices[0],variant=variant,show=True,
                 use_scores=not g.sanma_fallback,trace=trace)
             self.board.match_note='整场攻守'
-            if not personal and g.mode==2 and original:
-                from practice_plan import explain
-                self.round_plan=explain(g.obs[0],g.env.kita_tiles,g.log[start:],
-                                        self.board.defense,original,g.choices[0],trace)
-                self.board.match_note=self.round_plan['目标']
-                strategy=self.round_plan['说明']
-                self.tip.setToolTip(self.round_plan['详情'])
-        elif not g.env.done():
+        elif not blind and not g.env.done():
             self.board.defense=practice_defense(g,all_seats=whole)
         if self.board.dynamic and not whole and self.board.defense and 0 in g.choices:
             table=practice_table(g)
@@ -273,8 +342,32 @@ class Practice(QWidget):
                 strategy=brief(forecast(table))
                 g.choices[0]=practice_choice(g,table,g.choices[0])
             g.choices[0]=practice_order(self.board.defense,g.choices[0],[code(t) for t in g.obs[0].hand])
-        self.learn.setEnabled(self.mode.currentIndex()==0 and not profile.error)
-        self.reset_style.setEnabled(bool(profile.count or profile.stats or profile.error))
+        if own_study and 0 in g.choices:
+            from konten_practice import own_turn
+            try:
+                self.study_action=own_turn(g)
+            except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:
+                self.study_action=dict(类别='参数不可用，沿用原策略',改选=False,异常=type(exc).__name__)
+        if not blind and whole and not personal and g.mode==2 and g.choices.get(0):
+            from practice_plan import explain
+            if self.study_action and self.study_action['改选']:
+                trace['基础牌风']=self.study_action['类别']
+            self.round_plan=explain(g.obs[0],g.env.kita_tiles,events,
+                                    self.board.defense,original,g.choices[0],trace)
+            self.board.match_note=self.round_plan['目标']
+            strategy=self.round_plan['说明']
+            self.tip.setToolTip(self.round_plan['详情'])
+        if self.study_action:
+            item=self.study_action
+            why='基础牌风 · '+item['类别']
+            if item['改选']:
+                why+=f"　{item['原生']} → {item['最终']}"
+            detail=' · '.join(filter(None,(item.get('取舍'),item.get('理由'))))
+            self.tip.setToolTip('\n'.join(filter(None,(why,detail,self.tip.toolTip()))))
+            if item['改选'] or '异常' in item or not strategy:
+                strategy=why
+        self.learn.setEnabled(self.mode.currentIndex() in (0,BLIND_PRACTICE) and not profile.error)
+        self.reset_style.setEnabled(profile.has_records())
         ready=profile.count>=5 or any(v[1]>=5 for v in profile.stats.values())
         status=' · 使用基础策略' if personal and not ready else ' · 风格已应用' if personal else ''
         self.learned.setText(mode_name(g.players)+' · '+profile.summary()+status)
@@ -286,6 +379,9 @@ class Practice(QWidget):
         self.pause.setEnabled(not end)
         self.pause.setText('继续' if self.paused else '暂停')
         self.board.game=g
+        # 暂停时手牌仍可显示金色抬起标记，因此在暂停分支之前记录提示来源。
+        if not blind and self.isVisible() and g.choices.get(0):
+            g.hint_step=len(g.history)
         self.board.manual=human and not self.paused and not end
         self.board.targets=[]
         self.board.update()
@@ -299,12 +395,21 @@ class Practice(QWidget):
                 lines.append(g.names[v['actor']]+'    '+ACTIONS[k]+'  '+(label(from_mjai(v['pai'])) if 'pai' in v and k!='kita' else ''))
             if len(lines)==4:
                 break
+        recap=''
+        if self.study_played:
+            recap=f'自家基础牌风 · 提交 {self.study_played} 步 · 改选 {len(self.study_changes)} 次'
+            lines.append(recap)
+        detail='\n'.join(self.study_changes[-10:])
+        self.recent.setToolTip(detail)
         self.recent.setText('\n'.join(lines) or '已配牌，等待第一手。')
         self.choices.setText('')
         if end:
             event=next((v for v in reversed(g.log) if v['type'] in ('hora','ryukyoku')),None)
             self.title.setText('对局结束')
             self.tip.setText('流局' if not event or event['type']=='ryukyoku' else g.names[event['actor']]+('自摸' if event['actor']==event['target'] else '荣和 · '+g.names[event['target']]+'放铳'))
+            if recap:
+                self.tip.setText(self.tip.text()+' · '+recap)
+                self.tip.setToolTip(detail)
             self.choices.setText('   '.join(f'{g.names[i]} {v:+d}' for i,v in enumerate(event.get('deltas',[])[:g.players])) if event else '')
             return
         if self.paused:
@@ -314,7 +419,12 @@ class Practice(QWidget):
             return
         own=list(unique(g.choices.get(0,[])))
         if own:
-            self.title.setText('轮到你了' if human else 'AI 正在打牌')
+            self.title.setText('轮到你了' if human else '自家 · 基础牌风' if own_study else 'AI 正在打牌')
+            if blind:
+                self.tip.setText('本步已看过提示或刚读档，仅供对照' if practice_source(g,BLIND_PRACTICE)=='assisted'
+                                 else '自主练习 · 无提示')
+                self.board.offer([a for a in g.obs[0].legal_actions() if a.action_type!=Act.Discard])
+                return
             self.tip.setText('推荐   '+('跳过' if own[0][0].action_type==Act.Pass else describe(own[0][0]))
                              +(' · '+strategy if strategy else ''))
             self.choices.setText('其他选择    '+'   /   '.join(describe(a) for a,q in own[1:3]) if len(own)>1 else '只有一个合法动作')
@@ -679,7 +789,7 @@ class Studio(QWidget):
 
     def change_tab(self,index):
         title,note=[('练习牌桌','本地对局与 AI 陪练'),('截图分析','识别手牌与计算进张'),
-                    ('窗口助手','实时识别与出牌建议'),('牌风档案','个人打法与牌谱学习')][index]
+                    ('窗口助手','实时识别与出牌建议'),('牌风档案','个人打法与牌谱对照')][index]
         self.heading.setText(title)
         self.subtitle.setText(note)
         if self.pages[index]!=self.live:

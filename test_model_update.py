@@ -74,15 +74,18 @@ def test_style_is_local_optional_and_persistent(tmp_path,mode):
     sample=example(g.obs[0],target,original)
     assert sample and sample[2]
     assert example(g.obs[0],None,original) is None
+    assert not p.learn(sample) and not p.path.exists()
     for i in range(4):
-        p.learn(sample)
+        p.learn(sample,source='independent')
     g.personalize(p)
     assert g.choices[0]==original
     for i in range(8):
-        p.learn(sample)
+        p.learn(sample,source='independent')
     p=Profile(p.path)
     assert p.count==12 and p.rate()==1
-    assert set(json.loads(p.path.read_text()))=={'version','samples','weights','secondary','ranked','stats','imported'}
+    saved=json.loads(p.path.read_text())
+    assert saved['version']==3 and saved['independent']['samples']==12
+    assert saved['replay']['samples']==saved['assisted']['samples']==0 and not saved['legacy']
     g.personalize(p)
     assert g.choices[0][0][0].tile==target.tile
     g.personalize()

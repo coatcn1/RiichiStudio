@@ -57,11 +57,13 @@ class StylePanel(QWidget):
         outer.setSpacing(12)
         self.mode=Choice()
         self.mode.addItems(['四麻','三麻'])
+        self.source=Choice()
+        self.source.addItems(['自主练习','有提示手动','导入牌谱','旧版汇总'])
         self.summary=text('','gold')
-        self.clear=QPushButton('清空当前档案')
+        self.clear=QPushButton('清空该人数全部档案')
         self.clear.clicked.connect(self.reset)
         self.clear.setObjectName('quiet')
-        row(outer,self.mode,self.summary,None,self.clear)
+        row(outer,self.mode,self.source,self.summary,None,self.clear)
         self.values={}
         self.bars={}
         groups=QHBoxLayout()
@@ -107,29 +109,35 @@ class StylePanel(QWidget):
         self.seat.setSizeAdjustPolicy(Choice.AdjustToMinimumContentsLengthWithIcon)
         self.seat.setMinimumContentsLength(15)
         self.seat.currentIndexChanged.connect(self.check_selection)
-        self.apply=QPushButton('学习这场牌谱')
+        self.apply=QPushButton('导入对照档案')
         self.apply.setObjectName('main')
         self.apply.clicked.connect(self.import_current)
         row(imports,self.seat,self.apply)
         self.result=text('只保存汇总统计和去重摘要。不会自动导入其他座位或正在进行的对局。','muted')
         self.result.setWordWrap(True)
         imports.addWidget(self.result)
-        outer.addWidget(text('每项显示选择次数 / 机会数。满 5 次后应用偏好，攻守统计只计符合条件的局面。','caption'))
+        outer.addWidget(text('每项显示选择次数 / 机会数。仅自主练习训练牌风，自动动作不记录。','caption'))
         outer.addStretch()
         self.mode.currentIndexChanged.connect(self.refresh)
+        self.source.currentIndexChanged.connect(self.refresh)
         self.refresh()
         self.invalidate()
 
     def refresh(self):
         p=self.profiles[4-self.mode.currentIndex()]
-        self.summary.setText(p.summary())
-        self.info.setText(f'已导入 {len(p.imported)} 场牌谱  ·  次选率另用本地练习的 {p.ranked} 次弃牌计算。做牌指标描述实际选择，不代表最终役种。')
+        i=self.source.currentIndex()
+        count,stats=p.sources()[i]
+        self.summary.setText(p.summary() if not i or p.error else f'{count} 次弃牌 · 仅供对照')
+        self.info.setText(('在练习牌桌选择「自主练习 · 无提示」。即使独立选择恰好与模型相同，也会记录。',
+                           '有提示时，采纳或改选都不影响个人偏好。看过提示后切换到自主练习，该步仍只作对照。',
+                           f'累计已导入 {len(p.imported)} 场（含旧版）。牌谱无法区分手动和自动，旧数据请看「旧版汇总」。',
+                           '旧版混合了练习和历史牌谱，无法逐手还原来源。原始统计和权重保留，不参与训练。')[i])
         for k,w in self.values.items():
-            yes,total=p.stats.get(k,(0,0))
+            yes,total=stats.get(k,(0,0))
             self.bars[k].setValue(round(100*yes/total) if total else 0)
             w.setText('三麻无吃牌' if k=='chi' and self.mode.currentIndex()==1 else
                       f'{yes} / {total}   {yes/total:.0%}' if total else '暂无机会')
-        self.clear.setEnabled(bool(p.error or p.count or p.stats))
+        self.clear.setEnabled(p.has_records())
         self.check_selection()
 
     def reset(self):
@@ -231,7 +239,7 @@ class StylePanel(QWidget):
         self.previous_page=data[0][0] if data else ''
         self.key=None
         self.invalidate()
-        self.result.setText('收到牌谱后请核对座位。点击学习前不会写入档案。')
+        self.result.setText('收到牌谱后请核对座位。点击导入前不会写入档案。')
         self.poll()
 
     def load_file(self):
@@ -261,7 +269,7 @@ class StylePanel(QWidget):
         self.seat.addItems(names)
         title=f'{mode_name(n)} · 共 {len(groups)} 局'
         if digest in self.profiles[n].imported:
-            title+=' · 已学习，跳过重复导入'
+            title+=' · 已导入，跳过重复导入'
         elif seat is not None and seat in range(n):
             self.seat.setCurrentIndex(seat+1)
             title+=' · 已定位最近回放视角，请核对是否为本人'
@@ -285,7 +293,7 @@ class StylePanel(QWidget):
         try:
             samples=decisions(groups,seat)
             if not p.add(samples,digest):
-                self.result.setText('没有新增可学习的选择。')
+                self.result.setText('没有新增可统计的选择。')
                 return
         except (ValueError,IndexError,KeyError,TypeError,AttributeError,OverflowError,StopIteration):
             self.result.setText('牌谱动作不完整或与手牌冲突，档案未更改。')
@@ -295,6 +303,7 @@ class StylePanel(QWidget):
             return
         count=sum(d.sample is not None for d in samples)
         offers=sum(k in ('chi','pon','kan','reach') for d in samples for k in d.events)
-        self.result.setText(f'已学习{self.seat.currentText()[:4]} · {count} 次弃牌、{offers} 次吃碰杠或立直机会。')
-        self.status.setText('本场已学习，可在雀魂继续打开下一场。')
+        self.source.setCurrentIndex(2)
+        self.result.setText(f'已归入对照档案 · {self.seat.currentText()[:4]} · {count} 次弃牌、{offers} 次吃碰杠或立直机会。')
+        self.status.setText('本场已导入，不影响个人风格。')
         self.refresh()
