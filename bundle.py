@@ -7,7 +7,7 @@ def sources():
     base=Path('dist/RiichiStudio')
     subprocess.run(['git','-C','dev/Mortal','archive','--format=zip','--output=../mortal-source.zip','0cff2b52982be5b1163aa9a62fb01f03ce91e0d2'],check=True)
     with ZipFile(base/'source.zip','w',ZIP_DEFLATED) as z:
-        for file in [*Path('.').glob('*.py'),Path('requirements.txt'),Path('build.ps1'),Path('dev_launcher.cs'),Path('LICENSE'),Path('README.md'),Path('.gitignore'),Path('assets/sanma-v1.json'),Path('test_table_wire.js'),*Path('table_extension').rglob('*'),*Path('third_party').rglob('*')]:
+        for file in [*Path('.').glob('*.py'),Path('requirements.txt'),Path('build.ps1'),Path('make-installer.ps1'),Path('installer.nsi'),*Path('.').glob('*.json'),Path('KONTEN.md'),Path('dev_launcher.cs'),Path('LICENSE'),Path('README.md'),Path('.gitignore'),Path('assets/sanma-v1.json'),Path('test_table_wire.js'),*Path('table_extension').rglob('*'),*Path('third_party').rglob('*')]:
             if file.is_file() and '__pycache__' not in file.parts:
                 z.write(file)
         with ZipFile('dev/mortal-source.zip') as mortal:

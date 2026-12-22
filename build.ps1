@@ -21,7 +21,7 @@ if (!(Test-Path libriichi3p.pyd) -or !(Test-Path assets/Mortal-3p/model.onnx)) {
 if ($LASTEXITCODE -ne 0) {throw "模型校验失败"}
 & $python -c "from sanma_model import weights; assert weights() is not None"
 if ($LASTEXITCODE -ne 0) {throw "三麻模型校验失败"}
-& $python -m PyInstaller --noconfirm --windowed --onedir --name RiichiStudio --add-data 'assets;assets' --add-data 'third_party/vision;third_party/vision' --add-data 'LICENSE;.' --hidden-import libriichi3p --hidden-import cv2 --hidden-import PIL.ImageQt --collect-binaries onnxruntime --exclude-module IPython --exclude-module matplotlib --exclude-module pytest --exclude-module tkinter --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtQml studio.py
+& $python -m PyInstaller --noconfirm --windowed --onedir --name RiichiStudio --add-data 'assets;assets' --add-data 'konten_*.json;.' --add-data 'four_risk_fit.json;.' --add-data 'dev/konten-*.html;dev' --add-data 'dev/konten-home.json;dev' --add-data 'dev/konten-games.csv;dev' --add-data 'third_party/vision;third_party/vision' --add-data 'LICENSE;.' --hidden-import libriichi3p --hidden-import cv2 --hidden-import PIL.ImageQt --collect-binaries onnxruntime --exclude-module IPython --exclude-module matplotlib --exclude-module pytest --exclude-module tkinter --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtQml studio.py
 if ($LASTEXITCODE -ne 0) {throw "打包失败"}
 Copy-Item README.md,LICENSE -Destination dist/RiichiStudio
 Copy-Item -LiteralPath table_extension -Destination dist/RiichiStudio -Recurse -Force
