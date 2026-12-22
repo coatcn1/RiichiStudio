@@ -63,6 +63,38 @@ def test_combo_exact_red_and_order():
     assert plan_for(pos,r,38,pos.names,None) is None
 
 
+@pytest.mark.parametrize('kind,tiles,phase',[
+    (1,['3p']*3,'first'),(1,['0p','5p','5p'],'second'),(2,['3p']*4,'retry')])
+def test_chi_loses_priority_without_click_warning(kind,tiles,phase):
+    pos,r=table([2])
+    gate=NetworkGate()
+    key=('tab',1)
+    plan=Plan(2,(2,),phase=phase,multiple=phase!='first')
+    obs=replace(hand_reading(pos),plan=plan,netid=((key,1),pos.group,1,3))
+    r['actions'].append(dict(name='DiscardTile',actor=2,tile=tiles[0]))
+    gate.clicked(obs,1)
+    gate.observe((key,2,r))
+    assert gate.sent
+    r['actions'].extend([dict(name='ChiPengGang',actor=1,kind=kind,tiles=tiles,
+                             **{'from':[2]+[1]*(len(tiles)-1)}),dict(name='DealTile',actor=1)])
+    gate.observe((key,3,r))
+    assert not gate.sent and not gate.take_warning(20) and gate.pending is None
+    assert ('优先碰' if kind==1 else '优先明杠') in gate.confirmed and '吃牌取消' in gate.confirmed
+
+
+@pytest.mark.parametrize('change',[{'actor':3},{'tiles':['2p']*3},{'from':[0,1,1]},
+                                   {'kind':0},{'name':'DealTile'},{'from':[]}])
+def test_unrelated_actions_still_warn_after_chi(change):
+    pos,r=table([2])
+    key=('tab',1)
+    gate=NetworkGate()
+    gate.clicked(replace(hand_reading(pos),plan=Plan(2,(2,)),netid=((key,1),pos.group,1,3)),1)
+    actual=dict(name='ChiPengGang',actor=1,kind=1,tiles=['3p']*3,**{'from':[2,1,1]})
+    r['actions'].extend([dict(name='DiscardTile',actor=2,tile='3p'),dict(actual,**change)])
+    gate.observe((key,2,r))
+    assert '其他动作' in gate.take_warning(2) and not gate.confirmed
+
+
 def test_reach_two_steps_then_server_receipt():
     pos,r=table([1,7])
     gate=NetworkGate(0,0)

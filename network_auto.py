@@ -263,6 +263,23 @@ def receipt(plan,seat,action):
     return op==11 and name=='BaBei'
 
 
+def chi_preempted(seat,discard,action):
+    # 只有紧接上家弃牌、且副露中取走的确实是这一张时，才能排除点击异常。
+    if (discard.get('name')!='DiscardTile' or discard.get('actor')!=(seat-1)%4
+            or action.get('name')!='ChiPengGang' or action.get('kind') not in (1,2)):
+        return False
+    actor=action.get('actor')
+    tiles=action.get('tiles',())
+    sources=action.get('from',())
+    if (actor not in range(4) or actor in (seat,discard['actor'])
+            or len(tiles)!=2+action['kind'] or len(sources)!=len(tiles)):
+        return False
+    taken=[(s,t) for s,t in zip(sources,tiles) if s!=actor]
+    tile=discard.get('tile')
+    return (tile in TILES and taken==[(discard['actor'],tile)]
+            and all(t in TILES and normal(t)==normal(tile) for t in tiles))
+
+
 class NetworkGate:
     """单次点击必须等到对应步骤的回执。立直和多组合在同一网络步骤内多点一次。"""
     def __init__(self,lo=None,hi=None):
@@ -306,6 +323,9 @@ class NetworkGate:
                 # 跳过没有独立事件，其他玩家的操作或超时也会推动牌局，不能据此确认点击被接收。
                 self.confirmed=('跳过后牌局已推进，未单独确认点击' if self.before.plan.op==0
                                 else '牌局动作与建议一致 · '+self.action+' · 输入来源未确认')
+            elif self.before.plan.op==2 and chi_preempted(seat,record['actions'][step],actual):
+                call='碰' if actual['kind']==1 else '明杠'
+                self.confirmed=f"他家优先{call}{label(record['actions'][step]['tile'])}，吃牌取消"
             elif actual.get('actor')==seat and actual.get('name')=='DiscardTile':
                 result=('立直后' if actual.get('reach') else '')+('摸切' if actual.get('drawn') else '打出')
                 self.failure='建议'+self.action+'，实际'+result+label(actual['tile'])
