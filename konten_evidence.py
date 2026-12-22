@@ -32,7 +32,11 @@ def score_row(r, repeats):
         if (num not in (*range(42),45) or len(move)!=(5 if num==37 else 3)
                 or num==37 and (not isinstance(move[4],bool) or not move[3])):
             raise ValueError('动作或宣言牌不完整')
-    if plans['style']!=plans['planned'] and (plans['planned']!=plans['base'] or r['k'] not in KINDS):
+    risk = r.get('risk_change') is True
+    if risk and (r['k'] not in ('discard','honor') or plans['style']==plans['planned']
+                 or any(plans[k][0]>=37 for k in ('style','planned'))):
+        raise ValueError('副露避险只能改选普通弃牌')
+    if plans['style']!=plans['planned'] and (plans['planned']!=plans['base'] or (r['k'] not in KINDS and not risk)):
         raise ValueError('自家牌风覆盖了整场攻守或普通动作')
     diff = np.asarray(r['diff'])
     if diff.shape!=(repeats,len(ordered)-1) or diff.dtype.kind!='i' or np.any(diff%100):

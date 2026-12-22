@@ -55,6 +55,33 @@ def five_backup(pos,plan,action,defense,ranked):
     return ''
 
 
+def draw_note(pos,discard=None,evidence=None,moves=None):
+    """按最终推荐的弃牌计算未见上限，不能把牌效第一名的进张套在防守改选上。"""
+    if moves is None:
+        rest=list(pos.names)
+        visible=public_tiles(pos)
+        if discard is not None:
+            rest.remove(discard)
+            visible.append(discard)
+        if len(rest)%3!=1:
+            return ''
+        try:
+            # 四麻只展开当前建议这一支，避免在实时路径重新遍历所有弃牌。
+            moves=efficiency(rest,visible,pos.players)
+        except ValueError:
+            # 公开牌数据不全或数量矛盾时，省略张数，不影响原建议。
+            return ''
+        move=moves[0] if moves else None
+    else:
+        move=next((m for m in moves if m[0]==discard),None)
+    if not move:
+        return ''
+    _,depth,count,draws=move
+    if evidence is not None:
+        evidence.update(进张上限=count,进张=draws,进张对应弃牌=discard)
+    return f'待牌未见{count}张' if depth==0 else f'进张≤{count}张'
+
+
 def waiting_tiles(pos):
     # 牌形待牌包含最后一张刚被打出的牌。剩余张数再单独扣公开牌，不把牌形成和当作可荣和。
     if len(pos.names)%3!=1:
@@ -181,7 +208,7 @@ def defensive_discard_note(pos,base,selected):
 
 class NetworkSession:
     def __init__(self,feed,dynamic=False,trace=False,decisions=None,*,match_strategy=None,
-                 native_three=False):
+                 native_three=False,base_style=False):
         self.feed=feed
         self.decisions=decisions
         self.answer=None
@@ -189,8 +216,10 @@ class NetworkSession:
         self.trace=trace
         self.scores=[]
         self.reach_scores=[]
+        self.native_ids=[]
         self.dynamic=dynamic
         self.native_three=native_three
+        self.base_style=base_style
         self.match_strategy=(os.environ.get('RIICHI_MATCH_STRATEGY')!='0'
                              if match_strategy is None else match_strategy)
         self.version=None
@@ -277,6 +306,61 @@ class NetworkSession:
         base=Reading((),(),cards,None,'等待本家操作','仅供提示',None,pos.players)
         return self.recommend(base,pos)
 
+    def styled(self,pos,names,hint,native_plan,evidence):
+        """现有线上策略未改选时，再用四麻基础牌风比较同一步的原生候选。"""
+        if (not self.base_style or self.mode!='live' or pos.players!=4 or hint is None
+                or native_plan is None or self.decision is None or not self.native_ids):
+            return hint
+        if ((native_plan.op,native_plan.tile,native_plan.consumed)
+                !=(hint.op,hint.tile,hint.consumed)):
+            if evidence is not None:
+                evidence['基础牌风']=dict(类别='沿用现有策略',改选=False,
+                                        原生=move_text(self.decision),最终=hint.title)
+            return hint
+        if len(self.native_ids)!=len(self.scores):
+            raise ValueError('动作编号与排序数量不一致')
+        ranking=[(i,q) for i,(_,q) in zip(self.native_ids,self.scores,strict=True)]
+        if ranking[0][0]!=self.decision:
+            raise ValueError('动作编号与排序不一致')
+        from konten_practice import network_state,own_ranking
+        audit={}
+        picked=own_ranking(network_state(pos),list(pos.events),ranking,Counter(),audit=audit)[0][0]
+        if picked==self.decision:
+            audit.setdefault('类别','沿用原生')
+            audit.update(改选=False,原生=move_text(self.decision),最终=hint.title)
+            if evidence is not None:
+                evidence['基础牌风']=audit
+            return hint
+        target=None
+        if picked<37:
+            tile=TILES[picked]
+            target=max((i for i,t in enumerate(names) if t==tile),default=None)
+            if target is None:
+                raise ValueError('推荐弃牌不在手牌')
+        elif picked==37:
+            if self.after_reach is None:
+                branch=replace(pos,events=pos.events+(dict(type='reach',actor=pos.seat),))
+                self.after_reach=mortal(branch)
+            if self.after_reach is None or self.after_reach>=37:
+                audit.update(类别='基础牌风未采用',改选=False,原生=move_text(self.decision),
+                             最终=hint.title,理由='立直宣言牌待确认')
+                if evidence is not None:
+                    evidence['基础牌风']=audit
+                return hint
+            tile=TILES[self.after_reach]
+            target=max((i for i,t in enumerate(names) if t==tile),default=None)
+        chosen=plan_for(pos,self.record,picked,names,target)
+        if chosen is None:
+            audit.update(类别='基础牌风未采用',改选=False,原生=move_text(self.decision),
+                         最终=hint.title)
+            if evidence is not None:
+                evidence['基础牌风']=audit
+            return hint
+        audit.update(改选=True,原生=move_text(self.decision),最终=chosen.title)
+        if evidence is not None:
+            evidence['基础牌风']=audit
+        return chosen
+
     def recommend(self,reading,pos):
         netid=(self.version,pos.group,pos.step,pos.seat)
         if self.mode=='live':
@@ -335,7 +419,13 @@ class NetworkSession:
             if self.last!=netid:
                 self.scores=[]
                 self.reach_scores=[]
-                self.decision=mortal(pos,self.scores) if self.trace or draw_scores is not None or protect or mixed else mortal(pos)
+                self.native_ids=[]
+                if self.base_style and self.mode=='live':
+                    self.decision=mortal(pos,self.scores,self.native_ids)
+                elif self.trace or draw_scores is not None or protect or mixed:
+                    self.decision=mortal(pos,self.scores)
+                else:
+                    self.decision=mortal(pos)
                 self.after_reach=None
                 if self.decision==37:
                     # 仅在模型临时副本上声明立直，不写回牌局，不向游戏发送动作。
@@ -405,9 +495,9 @@ class NetworkSession:
             if reading.button and suggest_kita(names,moves,extra):
                 button=reading.button
             elif moves and moves[0][0] and not reading.call and not reading.check_reach:
-                t,depth,n,_=moves[0]
+                t=moves[0][0]
                 target=max(i for i,c in enumerate(names) if c==t)
-                advice=f'打{label(t)} · 最多{n}张'
+                advice=f'打{label(t)}'
                 if reason:
                     advice+=' · '+reason
             else:
@@ -432,6 +522,7 @@ class NetworkSession:
             args=(pos,self.record,self.decision if pos.players==4 else None,
                   names,target,moves if pos.players==3 else None,votes if pos.players==3 else None)
             hint=plan_for(*args)
+            native_plan=hint if self.base_style and self.mode=='live' and pos.players==4 else None
             # 离线对照分支仅替换已核对的普通弃牌。鸣牌、和牌和立直操作仍按原有合法性检查。
             native_pick=False
             if (self.native_three and pos.players==3 and hint and hint.op==1 and votes
@@ -516,6 +607,24 @@ class NetworkSession:
                     button=None
                     skip=hint.op==0
                     target=max((i for i,t in enumerate(names) if t==hint.tile),default=None)
+            if self.base_style and self.mode=='live' and pos.players==4:
+                try:
+                    style_hint=self.styled(pos,names,hint,native_plan,evidence)
+                except (OSError,ValueError,KeyError,TypeError,IndexError,AttributeError,StopIteration) as exc:
+                    if evidence is not None:
+                        evidence['基础牌风']=dict(类别='参数不可用，沿用原策略',改选=False,
+                                                异常=type(exc).__name__)
+                    style_hint=hint
+                if style_hint is not hint:
+                    hint=style_hint
+                    advice=hint.title
+                    target=(max((i for i,t in enumerate(names) if t==hint.tile),default=None)
+                            if hint.op in (1,7) else None)
+                    button=None
+                    skip=hint.op==0
+                    if evidence is not None:
+                        evidence['合法动作核对后']=hint.title
+                source+=' · 基础牌风'
             plan=hint
             if hint and hint.op in (8,9):
                 skip=False
@@ -525,11 +634,9 @@ class NetworkSession:
                     advice+=' · '+pon
                 if pos.players==3 and hint.op==11 and blocked_kokushi:
                     advice+=' · '+label(missing[0])+'已绝，国士不可成'
-                if (pos.players==3 and hint.op==1 and moves and hint.tile==moves[0][0]
+                if (pos.players==3 and hint.op==1 and moves and hint.tile==moves[0][0] and reason
                         and not defense.locked and not (self.dynamic and defense.stage)):
-                    advice+=f' · 最多{moves[0][2]}张'
-                    if reason:
-                        advice+=' · '+reason
+                    advice+=' · '+reason
                 target=max((i for i,t in enumerate(names) if t==hint.tile),default=None)
                 if hint.op!=11:
                     button=None
@@ -558,7 +665,7 @@ class NetworkSession:
                     advice='不立直 · '+advice.removesuffix(' · 可立直')
                 elif reach_tile:
                     detail=('若立直打' if offered else '立直候选打')+label(reach_tile)
-                    advice=advice.removesuffix(' · 可立直').split(' · 最多')[0]+' · '+detail
+                    advice=advice.removesuffix(' · 可立直')+' · '+detail
                 elif '立直' not in advice:
                     advice+=' · 立直牌待确认'
                 if evidence is not None:
@@ -601,6 +708,19 @@ class NetworkSession:
             advice='自摸' if 8 in pos.options else '荣和'
             target=button=None
             skip=False
+        # 吃碰等选项未决时不预测副露后的手牌。已听牌等摸时沿用含牌名的待牌提示。
+        discarding=target is not None and len(names)%3==2 and (not plan or plan.op in (1,7))
+        waiting=not pos.options and len(names)%3==1 and (defense.depth>0 or self.mode=='replay')
+        if (discarding or waiting) and not set(pos.options).intersection((8,9)):
+            discard=names[target] if discarding else None
+            draw=draw_note(pos,discard,evidence,raw if pos.players==3 else None)
+            if draw:
+                # 先显示动作和张数，窄窗口优先省略后面的策略理由。
+                action='打'+label(discard) if discard else ''
+                if action and action in advice:
+                    advice=advice.replace(action,action+' · '+draw,1)
+                else:
+                    advice+=' · '+draw
         strategy=defense.line(self.dynamic)
         if self.dynamic and (summary:=brief(goal)):
             try:
@@ -648,4 +768,3 @@ class NetworkSession:
                        risks=tuple(defense.risks[t] for t in names),strategy=strategy,
                        reach_tile=reach_tile,idle=timing.idle if timing else frozenset(),
                        idle_pending=timing.pending if timing else frozenset(),response_note=response,meld_notes=notes)
-

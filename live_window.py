@@ -39,7 +39,7 @@ class Stream(QThread):
     message=Signal(str)
     status_event=Signal(str,str)
 
-    def __init__(self,target,with_river=False,auto=False,network=False,dynamic=False,journal=None,reconnect=False,pure=None,fallback=False,replay_capture=False):
+    def __init__(self,target,with_river=False,auto=False,network=False,dynamic=False,journal=None,reconnect=False,pure=None,fallback=False,replay_capture=False,base_style=False):
         super().__init__()
         self.target=target
         self.latest=None
@@ -60,10 +60,11 @@ class Stream(QThread):
         self.with_river=with_river
         self.auto=auto
         self.dynamic=dynamic
+        self.base_style=base_style
         self.log_id=uuid4().hex
         self.journal=journal
         self.feed=Feed(journal) if network else None
-        self.decisions=Decisions(self.feed,dynamic,journal is not None) if network else None
+        self.decisions=Decisions(self.feed,dynamic,journal is not None,base_style) if network else None
         if self.decisions and self.pure:
             self.decisions.on_ready=self.decision_ready.emit
         self.second=None
@@ -141,7 +142,8 @@ class Stream(QThread):
                 if self.cancel.is_set():
                     return
             trace=self.journal is not None
-            network=NetworkSession(self.feed,trace=trace,decisions=self.decisions) if self.feed else None
+            network=NetworkSession(self.feed,trace=trace,decisions=self.decisions,
+                                   base_style=self.base_style) if self.feed else None
             reader=None
             epoch=None
             last_frame=monotonic()
@@ -153,7 +155,8 @@ class Stream(QThread):
                         control=self.latest=self.view=reader=None
                         epoch=self.visual_since
                         # 观战仅识别当前视角可见的牌，不把旁观者当成本家，不消费实战动作。
-                        network=(NetworkSession(self.feed,trace=trace,decisions=self.decisions)
+                        network=(NetworkSession(self.feed,trace=trace,decisions=self.decisions,
+                                                base_style=self.base_style)
                                  if self.feed and self.visual_kind!=WATCH_NOTE else None)
                     if epoch is None:
                         self.wake.wait(.2)
@@ -668,6 +671,9 @@ class Live(QWidget):
         self.dynamic=Switch('动态攻守','根据点数、排名和对手威胁调整打法')
         self.dynamic.setChecked(True)
         self.dynamic.setToolTip('开启后可根据点数、排名、对手立直及副露调整建议和自动操作。关闭时仍显示风险和攻守评估。')
+        self.base_style=Switch('四麻 · 基础牌风','现有策略未改选时参考练习桌自家牌风')
+        self.base_style.setChecked(False)
+        self.base_style.setToolTip('仅对四麻实时网络建议生效，手动出牌和自动打牌共用。\n已有动态攻守、顺位或末局策略改选时保留该选择。\n三麻和牌谱只读不使用。')
         self.river.setToolTip('随时切换。关闭蓝框后，已确认的弃牌和宝牌指示牌仍参与计算。')
         self.river.toggled.connect(self.refresh_marks)
         self.go=QPushButton('开始连续识别')
@@ -743,7 +749,7 @@ class Live(QWidget):
         strategy,options=card(3,12)
         controls.addWidget(strategy)
         options.addWidget(caption('识别与策略','section'))
-        for w in (self.dynamic,self.river):
+        for w in (self.dynamic,self.base_style,self.river):
             w.setFixedHeight(45)
             options.addWidget(w)
         options.addWidget(separator())
@@ -757,6 +763,7 @@ class Live(QWidget):
         controls.addWidget(self.shortcuts)
         controls.addStretch()
         self.dynamic.toggled.connect(lambda on:self.activity.add('系统','动态攻守已开启' if on else '动态攻守已关闭'))
+        self.base_style.toggled.connect(lambda on:self.activity.add('系统','基础牌风已开启' if on else '基础牌风已关闭'))
         self.list.currentIndexChanged.connect(self.target_changed)
         self.configure()
         self.set_running(False)
@@ -984,14 +991,15 @@ class Live(QWidget):
         self.last_stamp=0
         self.count=0
         self.reason=''
-        for w in (self.source,self.list,self.refresh,self.check,self.dynamic):
+        for w in (self.source,self.list,self.refresh,self.check,self.dynamic,self.base_style):
             w.setEnabled(False)
         self.overlay.muted=False
         self.hide_marks.setText('隐藏标注')
         self.hide_marks.setEnabled(True)
         self.worker=Stream(target,with_river=self.river.isChecked(),auto=self.auto,network=True,
                            dynamic=self.dynamic.isChecked(),journal=self.journal,reconnect=True,
-                           pure=True,fallback=self.source.currentIndex()==1,replay_capture=watch)
+                           pure=True,fallback=self.source.currentIndex()==1,replay_capture=watch,
+                           base_style=self.base_style.isChecked())
         self.wait_since=monotonic()
         self.activity.reset_session()
         self.activity.add('系统',self.source.currentText() if watch else self.mode.currentText()+'  ·  '+self.source.currentText())
@@ -1048,7 +1056,7 @@ class Live(QWidget):
         worker.deleteLater()
         self.details.setText('可以重新选择窗口或更改设置。')
         self.set_running(False)
-        for w in (self.mode,self.source,self.list,self.refresh,self.check,self.river,self.dynamic):
+        for w in (self.mode,self.source,self.list,self.refresh,self.check,self.river,self.dynamic,self.base_style):
             w.setEnabled(True)
         self.configure()
 

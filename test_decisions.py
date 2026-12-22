@@ -94,3 +94,7 @@ def test_end_disconnect_and_replay():
         push(feed,record,i)
         worker.update()
         assert bool(worker.current)==(i%2==0)
+
+
+def test_decisions_forwards_base_style():
+    assert Decisions(Feed(),base_style=True).session.base_style

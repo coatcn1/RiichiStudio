@@ -51,6 +51,34 @@ def test_network_only_never_opens_capture(monkeypatch):
     assert not stream.error and not stream.latest and not stream.capture_id
 
 
+def test_live_base_style_switch_is_passed_to_decisions(monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    monkeypatch.setenv('QT_QPA_PLATFORM','offscreen')
+    app=QApplication.instance() or QApplication([])
+    monkeypatch.setattr(live_window.win,'windows',lambda:[])
+    monkeypatch.setattr(Stream,'start',lambda self:None)
+    ui=Live()
+    try:
+        assert not ui.base_style.isChecked()
+        target=SimpleNamespace(valid=lambda:True,exists=lambda:True,active=lambda:True,
+                               rect=lambda size:(0,0,*size),has_split=lambda:False,
+                               page_geometry=lambda:((0,0,1920,1080),(0,0,1920,1080)))
+        ui.list.addItem('模拟窗口',target)
+        ui.list.setCurrentIndex(0)
+        ui.base_style.setChecked(True)
+        ui.toggle()
+        ui.timer.stop()
+        stream=ui.worker
+        assert stream.base_style and stream.decisions.session.base_style
+        assert not ui.base_style.isEnabled()
+        ui.stop()
+        ui.finished()
+    finally:
+        ui.timer.stop()
+        ui.shutdown()
+        app.processEvents()
+
+
 @pytest.mark.parametrize('fallback',[False,True])
 def test_disconnect_status_and_recovery(monkeypatch,fallback):
     from PySide6.QtWidgets import QApplication
@@ -309,6 +337,36 @@ def test_shanten_survives_strategy_and_waiting(record):
     assert brief({'剩余常规局':2,'目标':'均衡','任意荣和升位档':None})=='余2局 · 兼顾速度和打点'
 
 
+@pytest.mark.parametrize('record',[three(),table([1])[1]])
+def test_network_draw_count_tracks_actual_discard_and_wait(record):
+    from analysis_board import efficiency
+    from sanma_policy import public_tiles
+    from copy import deepcopy
+    record=deepcopy(record)
+    snap=snapshot(record).current
+    p=snap.position
+    tile=snap.answer.plan.tile
+    move=next(m for m in efficiency(p.names,public_tiles(p),p.players) if m[0]==tile)
+    expected=f'进张≤{move[2]}张' if move[1] else f'待牌未见{move[2]}张'
+    assert expected in snap.answer.advice and '最多' not in snap.answer.advice
+    record['actions'].append(dict(name='DiscardTile',actor=p.seat,tile=tile,drawn=tile==p.drawn))
+    waiting=snapshot(record).current.answer
+    assert not waiting.plan and waiting.target is None
+    assert (expected if move[1] else f'未见{move[2]}张') in waiting.advice
+
+
+def test_network_draw_note_counts_only_unseen_waits():
+    from analysis_board import parse
+    from network_session import draw_note
+    p,_=table([1])
+    p=replace(p,hand=tuple(parse('123456789p46s11z')),drawn='5s',doras=('0s',),
+              rivers=((),('5s',),(),()))
+    evidence={}
+    assert draw_note(p,'5s',evidence)=='待牌未见1张'
+    assert evidence['进张']==[('5s',1)]
+    assert draw_note(replace(p,melds=((),(),(('5s','5s','5s'),),())),'5s')==''
+
+
 def test_first_thirteen_tiles_do_not_imply_broken_network():
     record=three()
     first=record['actions'][0]
@@ -490,7 +548,7 @@ def test_five_template_points(suit,width):
 
 @pytest.mark.parametrize('draw,alternative,index',[('7s','1s',9),('9s','7s',10)])
 def test_five_backup_replays_ordinary_draw(draw,alternative,index):
-    from network_session import five_backup
+    from network_session import five_backup,draw_note
     from network_layout import use_five_backup
     from defense import network_defense
     snap=snapshot(table([1])[1]).current
@@ -507,6 +565,7 @@ def test_five_backup_replays_ordinary_draw(draw,alternative,index):
     changed=use_five_backup(obs,pos)
     assert obs.blocked and obs.plan==plan and not changed.blocked
     assert changed.plan.tile==alternative and changed.target==index
+    assert changed.advice.endswith(draw_note(pos,alternative))
     gate=NetworkGate(0,0)
     assert not gate.advance(changed,2) and gate.advance(changed,2.1)
     gate.clicked(changed,2.2)

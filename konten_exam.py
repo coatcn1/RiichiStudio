@@ -112,7 +112,9 @@ class Probe(Continuation):
     def select(self, i, o, history, ranking):
         planned = order(o,self.env.kita_tiles,history,8,ranking,'lead')[0]
         self.planned = planned[0][0]
-        self.style = own_order(self.states[i],history,ranking,planned,Counter())[0][0]
+        stats = Counter()
+        self.style = own_order(self.states[i],history,ranking,planned,stats)[0][0]
+        self.risk_change = bool(stats['risk_changes'])
         if self.rec['control']:
             # 负对照仅检验量尺能否分辨明显损失。在可摸切时总摸切，否则沿用原生首选。
             self.control = next((a for a,_ in ranking if a.action_type == Act.Discard and
@@ -193,6 +195,8 @@ def evaluate(positions, first, rollout, repeats, batch, audit, *, wall_start=0, 
                 continue
             record = {k:rec[k] for k in ('game','name','hand','step','k')}
             record.update(plans=plans, diff=[])
+            if probe.risk_change:
+                record['risk_change'] = True
             audit['valid'] += 1
             if len(set(plans.values()))==1:
                 record['diff'] = [[0]*(len(plans)-1)] * repeats

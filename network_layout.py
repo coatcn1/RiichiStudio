@@ -148,8 +148,12 @@ def use_five_backup(obs,pos):
             any(t!=tile and normal(t)==normal(tile) for t in (pos.hand if pos.step else pos.names))):
         return obs
     plan=replace(obs.plan,tile=tile)
+    from network_session import draw_note
+    evidence=obs.evidence.copy() if obs.evidence is not None else None
+    draw=draw_note(pos,tile,evidence)
+    advice=obs.advice.split(' · 打')[0]+' · 赤五位置不明，改'+plan.title
     return replace(obs,plan=plan,target=target,blocked='',button=None,
-                   advice=obs.advice.split(' · 打')[0]+' · 赤五位置不明，改'+plan.title,
+                   advice=advice+(' · '+draw if draw else ''),evidence=evidence,
                    strategy='原选'+obs.plan.title+' · 备选不退向听，危险分未升')
 
 

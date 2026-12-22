@@ -92,7 +92,7 @@ class Practice(QWidget):
         self.length=combo(['四麻 · 一局','四麻 · 东风场','四麻 · 半庄','三麻 · 一局','三麻 · 东风场','三麻 · 半庄'])
         self.mode=combo(['手动打牌 · AI 标注','AI 自动对局','AI 自动 · 我的风格','AI 自动 · 孤张宝牌',
                          '自主练习 · 无提示','AI 自动 · 基础牌风'])
-        self.mode.setToolTip('只影响本地牌桌的自家座位。个人风格按动作分别累计 5 次后生效。\n四麻基础牌风参考三位牌手各自的实战统计，只在候选分数接近时参与选择。\n孤张宝牌为实验策略，需新开四麻半庄并开启动态攻守。')
+        self.mode.setToolTip('只影响本地牌桌的自家座位。个人风格按动作分别累计 5 次后生效。\n四麻基础牌风参考三位牌手的实战统计，遇多副露时也比较同向听弃牌的风险。\n孤张宝牌为实验策略，需新开四麻半庄并开启动态攻守。')
         self.pause=button('暂停',self.toggle)
         self.new_btn=button('新开一局',self.new,True)
         toolbar,actions=card(8,12)
@@ -722,6 +722,8 @@ class Studio(QWidget):
         self.flags={'options/liveDefense':l.dynamic,'options/practiceDefense':p.dynamic,
                     'options/river':l.river,
                     'options/learn':p.learn,'logs/enabled':self.logging}
+        if hasattr(l,'base_style'):
+            self.flags['options/liveBaseStyle']=l.base_style
         self.choices={'live/operation':l.mode,'practice/length':p.length,
                       'practice/mode':p.mode,'practice/level':p.level,'review/players':self.review.rules,
                       'style/players':self.style_panel.mode,'live/filter':l.activity.group}
@@ -911,4 +913,3 @@ if __name__=='__main__':
     if check:
         sys.exit(self_check(w))
     sys.exit(app.exec())
-

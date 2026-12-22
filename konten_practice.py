@@ -149,10 +149,12 @@ def disposition(start, seat, identity, kind):
     return 1-level if kind=='safe' else level
 
 
-def reordered(state, events, ranking, identity, metrics, *, contextual=False, audit=None):
+def reordered(state, events, ranking, identity, metrics, *, contextual=False, audit=None, key=None):
+    """重排候选。key 用于没有引擎动作对象的调用方，返回策略动作编号。"""
     if len(ranking) < 2 or ranking[0][1] is None:
         return ranking
-    values = {action_id(a): q for a, q in ranking}
+    identify = action_id if key is None else key
+    values = {identify(a): q for a, q in ranking}
     trial = question(state, events, tuple(values))
     if trial is None:
         return ranking
@@ -168,7 +170,7 @@ def reordered(state, events, ranking, identity, metrics, *, contextual=False, au
         prediction = sorted(votes)[1]
     else:
         yes, no, gap, _, prediction = decide(trial, values, identity, fit)
-    original = action_id(ranking[0][0])
+    original = identify(ranking[0][0])
     target = yes if prediction > 0 else no
     eligible = abs(gap) <= .20 and abs(prediction) >= .12
     if contextual and k != 'honor':
@@ -191,21 +193,50 @@ def reordered(state, events, ranking, identity, metrics, *, contextual=False, au
                 target = original
                 blocked = True
         if target != original:
-            pos = next(i for i,(a,_) in enumerate(ranking) if action_id(a) == target)
+            pos = next(i for i,(a,_) in enumerate(ranking) if identify(a) == target)
             ranking = [ranking[pos], *ranking[:pos], *ranking[pos+1:]]
             metrics['styleChanges'] += 1
             metrics[k + '_changes'] += 1
-    metrics[k + '_yes'] += int(action_id(ranking[0][0]) in trial.yes)
+    metrics[k + '_yes'] += int(identify(ranking[0][0]) in trial.yes)
     if audit is not None:
         topic = {'call':'吃碰', 'reach':'立直', 'safe':'现物', 'honor':'孤张役牌'}[k]
-        audit.update(类别=topic, 模型分差=round(abs(gap), 5), 改选=action_id(ranking[0][0]) != original)
+        audit.update(类别=topic, 模型分差=round(abs(gap), 5), 改选=identify(ranking[0][0]) != original)
         if identity is None:
-            audit['取舍'] = CHOICES[k][int(action_id(ranking[0][0]) in trial.yes)]
+            audit['取舍'] = CHOICES[k][int(identify(ranking[0][0]) in trial.yes)]
             audit['理由'] = ('原生候选差距较大' if abs(gap)>.20 else
                              '没有两份牌风明确支持同一方向' if not eligible else
                              '另一选择会增加向听数' if blocked else
                              '至少两份牌风支持改选' if audit['改选'] else '多数意见与原生相同')
     return ranking
+
+
+def network_state(pos):
+    """只使用该座位已收到的可见事件重建四麻 Mortal 状态。"""
+    from engine import PlayerState
+    state = PlayerState(pos.seat)
+    for event in pos.events:
+        state.update(json.dumps(event, separators=(',', ':')))
+    return state
+
+
+def _own(state, events, ranking, metrics, audit, key):
+    if (events and len(ranking)>1 and ranking[0][1] is not None
+            and events[-1]['type']=='tsumo' and all(key(a)<37 for a,_ in ranking)):
+        from four_risk import safer
+        values = {key(a):q for a,q in ranking}
+        original = key(ranking[0][0])
+        target = safer(state, events, values, original, lambda:tiles(state), audit)
+        if target != original:
+            metrics['styleChanges'] += 1
+            metrics['risk_changes'] += 1
+            pos = next(i for i,(a,_) in enumerate(ranking) if key(a)==target)
+            return [ranking[pos], *ranking[:pos], *ranking[pos+1:]]
+    return reordered(state,events,ranking,None,metrics,audit=audit,key=key)
+
+
+def own_ranking(state, events, ranking, metrics, *, audit=None):
+    """网络等没有引擎动作对象的调用方使用。(动作编号, 分数) 按降序排列。"""
+    return _own(state,events,ranking,metrics,audit,lambda item:item)
 
 
 def own_order(state, events, original, planned, metrics, *, audit=None):
@@ -217,7 +248,7 @@ def own_order(state, events, original, planned, metrics, *, audit=None):
         if audit is not None:
             audit.update(类别='沿用整场攻守', 改选=False)
         return planned
-    return reordered(state, events, original, None, metrics, audit=audit)
+    return _own(state,events,original,metrics,audit,action_id)
 
 
 def own_turn(game):

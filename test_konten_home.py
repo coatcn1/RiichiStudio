@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 import json
 
 import pytest
-from engine import Game, Act, describe
+from engine import Game, Act, action_id, describe, visible
 import konten_practice as study
 from konten_home import check_seed, home_stats
 from konten_records import ROOT, sources
@@ -78,6 +78,25 @@ def test_public_self_only_and_idempotent_refresh(monkeypatch):
         assert study.own_turn(g)==info
     assert study.own_turn(NS(players=4)) is None
     assert study.own_turn(Game(11,3)) is None
+
+
+def test_online_action_id_ranking_matches_practice_objects():
+    g=Game(818945,2)
+    for _ in range(4):
+        g.play()
+    g.personalize()
+    start=next(i for i in range(len(g.log)-1,-1,-1) if g.log[i]['type']=='start_kyoku')
+    events=[visible(e,0) for e in g.log[start:]]
+    by_id=[(action_id(a),q) for a,q in g.original]
+    rebuilt=study.network_state(NS(seat=0,events=events))
+    assert rebuilt.tehai==g.states[0].tehai and rebuilt.at_turn==g.states[0].at_turn
+    assert rebuilt.self_riichi_declared==g.states[0].self_riichi_declared
+    assert rebuilt.akas_in_hand==g.states[0].akas_in_hand
+    a,b={},{}
+    picked=study.own_ranking(g.states[0],events,by_id,Counter(),audit=a)[0][0]
+    chosen=study.own_order(g.states[0],events,g.original,g.original,Counter(),audit=b)[0][0]
+    assert picked==action_id(chosen)
+    assert a['改选']==b['改选'] and a['类别']==b['类别'] and a['理由']==b['理由']
 
 
 def test_offscreen_own_move_log_and_hand_back(monkeypatch,tmp_path):
@@ -157,7 +176,7 @@ def test_local_mode_persists_without_touching_live_config(tmp_path,monkeypatch):
         check=lambda:studio.Check('测试')
         ui=NS(practice=studio.Practice(),logging=check(),review=NS(rules=box()),
               style_panel=NS(mode=box()),queue_config=lambda *a:None,
-              live=NS(dynamic=check(),river=check(),mode=box(),activity=NS(group=box()),
+              live=NS(dynamic=check(),base_style=check(),river=check(),mode=box(),activity=NS(group=box()),
                       shortcuts=NS()),
               settings=studio.QSettings(path,studio.QSettings.IniFormat),
               config_timer=studio.QTimer(),isMinimized=lambda:True,config_status=studio.QLabel())
@@ -169,10 +188,12 @@ def test_local_mode_persists_without_touching_live_config(tmp_path,monkeypatch):
     first.practice.new()
     first.practice.mode.setCurrentIndex(studio.OWN_STUDY)
     first.practice.level.setCurrentIndex(1)
+    first.live.base_style.setChecked(True)
     studio.Studio.save_config(first)
     second=fake_studio()
     assert second.practice.game.mode==2 and second.practice.mode.currentIndex()==studio.OWN_STUDY
     assert second.practice.level.currentIndex()==1 and second.live.mode.currentIndex()==0
+    assert second.live.base_style.isChecked()
     for ui in (first,second):
         ui.practice.timer.stop()
         ui.practice.close()

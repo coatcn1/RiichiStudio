@@ -17,10 +17,10 @@ class Snapshot:
 
 
 class Decisions(Thread):
-    def __init__(self,feed,dynamic=False,trace=False):
+    def __init__(self,feed,dynamic=False,trace=False,base_style=False):
         super().__init__(name='table-decisions',daemon=True)
         self.feed=feed
-        self.session=NetworkSession(feed,dynamic,trace)
+        self.session=NetworkSession(feed,dynamic,trace,base_style=base_style)
         self.current=None
         self.on_ready=None
         self.cancel=Event()

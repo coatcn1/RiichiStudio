@@ -42,9 +42,13 @@ def check_seed(games, activity):
             values[slot] += metrics(selected, game['hands'])
             if slot == 2:
                 changes = selected.get('styleChanges', 0)
+                risk = selected.get('risk_changes', 0)
                 if (changes + selected.get('matchChanges', 0) != selected.get('change', 0)
-                        or changes != sum(selected.get(k+'_changes', 0) for k in KINDS)):
+                        or not 0 <= risk <= selected.get('moves',0)
+                        or changes != risk + sum(selected.get(k+'_changes', 0) for k in KINDS)):
                     raise ValueError('基础牌风与攻守改选归因不一致')
+                if risk:
+                    activity['risk_changes'] += risk
                 for k in KINDS:
                     n = selected.get(k+'_opportunity', 0)
                     m = selected.get(k+'_changes', 0)

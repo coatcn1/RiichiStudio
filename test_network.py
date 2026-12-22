@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from engine import RiichiEnv,from_mjai,TILES
+from engine import RiichiEnv,from_mjai,TILES,label
 from live_logic import Reading
 from network_round import positions,timeline,mortal,move_text
 from network_session import NetworkSession,align
@@ -145,3 +145,78 @@ def test_riichi_preview_never_changes_history(monkeypatch):
     assert not p.riichi and session.apply(hand_reading(p)).advice==r.advice
     assert len(calls)==2
 
+
+def test_mortal_reports_action_ids_in_score_order():
+    first=opening()
+    first['hands']=first['hands'][:1]
+    p=timeline(dict(mode='live',serial=3,actions=[first]))[0]
+    scores=[]
+    ids=[]
+    choice=mortal(p,scores,ids)
+    assert ids[0]==choice and len(ids)==len(scores)>1
+    assert [move_text(i) for i in ids]==[name for name,_ in scores]
+
+
+def live_session(record,monkeypatch,**options):
+    import konten_practice as study
+    feed=Feed()
+    feed.accept(dict(tab=1,page='page',revision=1,round=record))
+    session=NetworkSession(feed,trace=True,**options)
+    session.refresh()
+    return session,study
+
+
+def test_online_base_style_reranks_before_display(monkeypatch):
+    from test_network_auto import table
+    _,record=table([1])
+    session,study=live_session(record,monkeypatch,base_style=True)
+    seen={}
+    def fake(state,events,ranking,identity,metrics,*,contextual=False,audit=None,key=None):
+        seen['ranking']=list(ranking)
+        assert identity is None and key is not None
+        if audit is not None:
+            audit.update(类别='测试',改选=True)
+        return [ranking[1],ranking[0],*ranking[2:]]
+    monkeypatch.setattr(study,'reordered',fake)
+    obs=session.decide()
+    picked,_=seen['ranking'][1]
+    assert obs.plan and obs.plan.op==1 and obs.plan.tile==TILES[picked]
+    assert obs.cards[obs.target]['name']==TILES[picked]
+    assert '打'+label(TILES[picked]) in obs.advice and '基础牌风' in obs.source
+    assert obs.evidence['基础牌风']['改选'] is True
+
+
+def test_online_base_style_defers_to_strategy_change(monkeypatch):
+    import network_session
+    from test_network_auto import table
+    _,record=table([1])
+    session,study=live_session(record,monkeypatch,dynamic=True,match_strategy=False,base_style=True)
+    def changed(pos,rec,defense,names,base):
+        tile=next((t for t in names if t!=base.tile),base.tile)
+        return replace(base,tile=tile)
+    monkeypatch.setattr(network_session,'defend',changed)
+    monkeypatch.setattr(study,'reordered',lambda *a,**k:pytest.fail('不应越过已有策略改选'))
+    obs=session.decide()
+    assert obs.plan and obs.plan.tile!=TILES[session.decision]
+    assert obs.evidence['基础牌风']['类别']=='沿用现有策略' and '基础牌风' in obs.source
+
+
+def test_online_base_style_failure_keeps_native_action(monkeypatch):
+    from test_network_auto import table
+    _,record=table([1])
+    session,study=live_session(record,monkeypatch,base_style=True)
+    def broken(*args,**kwargs):
+        raise ValueError('bad')
+    monkeypatch.setattr(study,'reordered',broken)
+    obs=session.decide()
+    assert obs.plan and obs.plan.tile==TILES[session.decision]
+    assert obs.evidence['基础牌风']['异常']=='ValueError'
+
+
+def test_online_base_style_only_four_player_live(monkeypatch):
+    from test_model_update import three
+    record=three()
+    session,study=live_session(record,monkeypatch,base_style=True)
+    monkeypatch.setattr(study,'reordered',lambda *a,**k:pytest.fail('三麻不调用四麻基础牌风'))
+    obs=session.decide()
+    assert obs.plan and '基础牌风' not in obs.source

@@ -318,7 +318,7 @@ def timeline(record):
     return result
 
 
-def mortal(pos,scores=None):
+def mortal(pos,scores=None,ids=None):
     require(pos.players==4)
     state=PlayerState(pos.seat)
     for event in pos.events:
@@ -332,9 +332,13 @@ def mortal(pos,scores=None):
     # 若允许吃碰等响应，使用模型的合法动作掩码，绝不对非法动作参与排序。
     q=session('Mortal-S42-onnx').run(None,{'obs':obs[None],'mask':mask[None]})[0][0]
     require(len(q)==46 and np.isfinite(q[legal]).all())
+    order=sorted(legal,key=lambda i:-q[i])
     if scores is not None:
         # 留下这一次推理的合法动作分数，不重新推理，也不把分数解释为概率。
-        scores.extend((move_text(int(i)),float(q[i])) for i in sorted(legal,key=lambda i:-q[i]))
+        scores.extend((move_text(int(i)),float(q[i])) for i in order)
+    if ids is not None:
+        # 同一排序同时提供给需要动作编号的调用方，例如自家基础牌风。
+        ids.extend(int(i) for i in order)
     choice=int(legal[q[legal].argmax()])
     if choice<37:
         require(TILES[choice] in pos.names)
@@ -345,4 +349,3 @@ def move_text(choice):
     if choice is None:
         return '等待操作'
     return '打'+label(TILES[choice]) if choice<37 else MOVES[choice-37]
-
